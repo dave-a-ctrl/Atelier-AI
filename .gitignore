@@ -1,0 +1,11 @@
+*
+!/.gitignore
+!/*.cs
+!/*.js
+!/*.css
+!/index.html
+!/atelier.ico
+!/build.ps1
+!/tests.ps1
+!/README.md
+!/LICENSE

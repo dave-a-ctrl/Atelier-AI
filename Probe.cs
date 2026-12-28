@@ -1,0 +1,20 @@
+﻿using System;
+class Probe {
+ public static int Main(string[] args){
+ if(args.Length==1&&args[0]=="--test-fin"){
+ Console.InputEncoding=new System.Text.UTF8Encoding(false);
+ Console.WriteLine("PROBE_READY");
+ var line=Console.ReadLine();
+ var parts=line.Split('"');
+ if(parts.Length!=3||!line.Contains("rapport de reprise"))return 2;
+ var folder=System.IO.Path.Combine(Environment.CurrentDirectory,"Rapports");
+ if(System.IO.Path.GetDirectoryName(parts[1])!=folder||!parts[1].EndsWith(".md"))return 3;
+ System.IO.Directory.CreateDirectory(folder);
+ using(var f=new System.IO.StreamWriter(System.IO.File.Open(parts[1],System.IO.FileMode.CreateNew)))f.WriteLine("# Test local");
+ return 0;
+ }
+ if(args.Length!=1||args[0]!=Environment.GetEnvironmentVariable("ATELIER_REPRISE"))return 1;
+ Console.WriteLine("PROMPT_OK");
+ return 0;
+ }
+}
