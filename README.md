@@ -51,3 +51,7 @@ Depuis PowerShell à la racine du dépôt, exécuter `.\build.ps1`. Le script ut
 Avec Node.js et Claude Code installés, lancer `.\tests.ps1` ou `.\tests.ps1 -Codex` pour inclure Codex. Les tests utilisent des projets temporaires, un programme de simulation et les commandes de version des clients. Aucune conversation payante n’est lancée.
 
 Le terminal repose sur ConPTY, xterm.js 5.5.0, addon-fit 0.10.0 et WebView2 SDK 1.0.2903.40. Les licences des dépendances sont incluses dans l’archive. Projet indépendant, sans affiliation avec les éditeurs des clients.
+
+## Licence
+
+Atelier AI est distribué sous [licence MIT](LICENSE). Les composants tiers restent soumis à leurs licences respectives.
