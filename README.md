@@ -9,16 +9,45 @@ Un espace de travail Windows 11 x64 pour passer de **Claude Code** à **Codex CL
 1. Installer un client natif et s’y connecter dans un terminal habituel. Vérifier que `claude --version` ou `codex --version` fonctionne. Atelier cherche les exécutables natifs dans le PATH et plusieurs dossiers d’installation habituels. Les wrappers .cmd seuls ne suffisent pas.
 2. Extraire entièrement le ZIP dans un emplacement stable et lancer **AtelierAI.exe**. L’exécutable n’est pas signé. Garder les bibliothèques et les fichiers d’interface à côté. WebView2 Runtime et .NET Framework 4.8 sont nécessaires.
 3. Choisir **Ajouter**, indiquer le dossier de travail, éventuellement un dossier de rapports distinct, puis ouvrir **Espace du projet**.
-4. Dans **Mémoire**, saisir les consignes, le résumé et la prochaine action. Pour un projet existant, ouvrir un rapport et cliquer sur **Utiliser le début comme mémoire**. Relire le texte avant de le transmettre.
+4. Dans **Mémoire**, vérifier les éléments détectés à partir du rapport le plus récent. Si une ancienne fiche contient déjà tes propres champs, ils restent prioritaires. Utiliser **Réimporter** pour les remplacer explicitement.
 5. Sélectionner le client puis **Reprise courte**. Sur un projet vide, démarrer une nouvelle conversation.
 
 ## Réduire les répétitions
 
 La reprise courte lance une nouvelle conversation avec une fiche plafonnée à **3 200 caractères**. Le bouton d’aperçu montre son contenu. Les sauts de ligne et guillemets sont normalisés pour la ligne de commande. Les notes privées restent en dehors de la fiche. Le coût total dépend du client, du modèle, des instructions du projet et des fichiers consultés. Aucun gain fixe de tokens n’est garanti.
 
-Pour terminer, attendre que la zone de saisie du client soit vide, puis choisir **Fin de session**. L’assistant reçoit une demande d’écriture de rapport Markdown. Accepter les permissions nécessaires et attendre la confirmation. Le début du bilan alimente le résumé partagé. Les premières lignes sont extraites localement, sans nouvel appel au modèle. Vérifier et corriger la fiche avant la prochaine reprise. Si aucun dossier n’est défini, le rapport est demandé dans `Rapports` sous le projet.
+Pour terminer, attendre que la zone de saisie du client soit vide, puis choisir **Fin de session**. L’assistant reçoit une demande d’écriture de rapport Markdown. Accepter les permissions nécessaires et attendre la confirmation. La fiche en début de bilan alimente les deux premiers niveaux et les accès au projet. L’import est local, sans appel supplémentaire au modèle. Vérifier et corriger la fiche avant la prochaine reprise. Si aucun dossier n’est défini, le rapport est demandé dans `Rapports` sous le projet.
 
 **Reprise avec rapports** propose les 100 derniers fichiers Markdown ou texte, avec le plus récent coché. Jusqu’à 10 chemins peuvent être transmis. **Sessions** retrouve les lancements par date, avec des onglets renommables par double-clic. Lorsqu’un identifiant de session est disponible, il est transmis au client. Sinon le sélecteur natif permet de retrouver la conversation. Les deux clients partagent la fiche et les fichiers, chacun conserve son propre historique.
+
+## Trois niveaux de mémoire (v0.2)
+
+| Niveau | Contenu | Reprise courte |
+| --- | --- | --- |
+| 1 · Permanente | Consignes personnelles, objectifs, décisions durables | Incluse |
+| 2 · Immédiate | État, risques, progression, validations et prochaine étape | Incluse |
+| 3 · Archives | Rapports détaillés, accessibles dans Mémoire | Sur demande, via Reprise avec rapports |
+
+À l’ouverture du projet, après **Fin de session** ou avec **Actualiser**, Atelier AI analyse le dernier fichier par date de modification. Les champs modifiés manuellement sont protégés. Cliquer sur la mention sous un champ pour reprendre son actualisation automatique. **Réimporter** remplace les champs de la fiche en conservant les consignes personnelles, les notes privées et les accès manuels. Charger une archive plus ancienne suspend la synchronisation jusqu’à réactivation de la case. Les identifiants de connexion et secrets ne doivent jamais figurer dans les rapports.
+
+Les deux assistants reçoivent le même format de rapport. Le bloc suivant sert d’exemple, avec un champ par ligne.
+
+```text
+ATELIER-V1
+PERMANENT: Créer une scène produit avec une lumière douce.
+ETAT: Deux essais prêts. Vérifier la netteté.
+SUITE: Faire valider le cadrage avant le rendu final.
+AVANCEMENT: En attente de validation
+RENDUS: Rendus
+RENDUS: Variantes\Images
+LIEN: Scène de travail | Sources\Scene.blend
+LIEN: Projet | Demo.uproject
+FIN-ATELIER
+```
+
+Le détail du rapport vient ensuite. L’analyse se limite aux 64 000 premiers caractères des fichiers de 2 Mo maximum. Les anciens Markdown sont traités au mieux à partir de leurs titres, des chemins entre accents graves et de la fiche séparée par une ligne de trois tirets. Un texte libre sans structure peut nécessiter une saisie manuelle. Relire l’aperçu avant de relancer un client.
+
+**Rendus** propose jusqu’à huit dossiers détectés, en commençant par le premier indiqué. Un dossier choisi manuellement reste prioritaire. **Raccourcis** affiche jusqu’à seize accès détectés en plus des rendus. **Conserver** épingle un accès dans la liste manuelle. Seuls les dossiers et formats de fichier reconnus et existants sur les lecteurs locaux fixes sont retenus, y compris les chemins absolus extérieurs au projet. Les commandes, partages réseau et points de jonction sont ignorés. Aucun fichier de travail n’est déplacé ou généré par cet import. Les images sont lues pour créer les miniatures à l’ouverture de la galerie.
 
 ## Utilisation quotidienne
 

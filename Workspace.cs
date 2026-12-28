@@ -136,7 +136,7 @@ partial class App {
     }
     var folder=String.IsNullOrEmpty(m.value)?root:Dir(Local(m.value));
     var files=Walk(folder,m.folder).Where(f=>ImageFile(f.Name)).OrderByDescending(f=>f.LastWriteTimeUtc).Take(24).Select(f=>new{file=f.FullName,thumb=Thumb(f.FullName)}).ToArray();
-    return new{op="gallery",p.path,files};
+    return new{op="gallery",p.path,folder,files};
    });
    if(!IsDisposed)Post(result);
   }catch(Exception e){if(!IsDisposed)Error(e.Message);}
@@ -203,7 +203,7 @@ partial class App {
     var buf=new char[48000];
     using(var reader=report.OpenText()){
      var text=new string(buf,0,reader.ReadBlock(buf,0,buf.Length));
-     Post(new{op=m.op,m.path,m.value,text,truncated=!reader.EndOfStream});
+     Post(new{op=m.op,m.path,m.value,text,handoff=Handoff.Read(p.path,report.FullName),truncated=!reader.EndOfStream});
     }return true;
   }
   return false;

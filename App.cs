@@ -88,7 +88,7 @@ partial class App:Form {
  if(name.Length>70)name=name.Substring(0,70);
  var file=Path.Combine(folder,DateTime.Now.ToString("yyyy-MM-dd_HHmmss_fff_")+name+".md");
  if(File.Exists(file)||file.Length>255)throw new Exception("Chemin indisponible. Réessaie ou choisis un dossier de rapports plus court.");
- string prompt="La session va être fermée. Enregistre maintenant un rapport de reprise en français pour le projet "+name+". Crée le dossier si nécessaire et écris un nouveau fichier Markdown exactement ici : \""+file+"\". Commence par une fiche de reprise de 1200 caractères maximum avec objectif, état et prochaine action, terminée par une ligne --- . Détaille ensuite l'objectif, les travaux terminés, fichiers modifiés et chemins utiles, décisions, tests et résultats, points en suspens, blocages et prochaine étape concrète. Exclus les secrets. Ne modifie rien d'autre. Vérifie le fichier et confirme sa création ou explique le problème. Ne quitte pas la session.";
+ string prompt="La session va être fermée. Enregistre maintenant un rapport de reprise en français pour le projet "+name+". Crée le dossier si nécessaire et écris un nouveau fichier Markdown exactement ici : \""+file+"\". "+Handoff.Instructions+"Détaille ensuite l'objectif, les travaux terminés, fichiers modifiés et chemins utiles, décisions, tests et résultats, points en suspens, blocages et prochaine étape concrète. Exclus les secrets. Ne modifie rien d'autre. Vérifie le fichier et confirme sa création ou explique le problème. Ne quitte pas la session.";
  waiting[id]=new Pending{path=path,file=file};
  t.Send("\x1b[200~"+prompt+"\x1b[201~");
  var enter=new Timer{Interval=350};
@@ -202,7 +202,24 @@ partial class App:Form {
  projects.Insert(0,new Project{path=path,folder=folder,name=String.IsNullOrWhiteSpace(m.name)?new DirectoryInfo(path).Name:m.name.Trim()});
  Save();ListProjects();return;}
  if(p==null){if(m.op=="start")throw new Exception("Projet introuvable.");return;}
- if(m.op=="files"){Post(new{op="files",p.path,files=Reports(p.folder).Select(f=>new{f.Name,date=f.LastWriteTime.ToString("dd/MM/yy HH:mm")}).ToArray()});return;}
+ if(m.op=="files"){
+  if(String.IsNullOrEmpty(p.folder)&&Directory.Exists(Path.Combine(p.path,"Rapports"))){
+   p.folder=Path.Combine(p.path,"Rapports");Save();
+  }
+  FileInfo[] list;
+  try{list=Reports(p.folder);}
+  catch(Exception e){Post(new{op="files",p.path,p.folder,files=new object[0],issue=e.Message});return;}
+  Handoff handoff=null;string issue=null;
+  if(list.Length>0){
+   try{
+    handoff=Handoff.Read(p.path,list[0].FullName);
+    if(handoff==null)issue="Rapport illisible ou supérieur à 2 Mo.";
+   }catch(IOException){issue="Rapport en cours d’écriture. Actualise dans quelques instants.";}
+   catch(UnauthorizedAccessException){issue="Accès au rapport refusé.";}
+  }
+  Post(new{op="files",p.path,p.folder,handoff,issue,files=list.Select(f=>new{f.Name,date=f.LastWriteTime.ToString("dd/MM/yy HH:mm")}).ToArray()});
+  return;
+ }
  if(m.op!="start")return;
  var selected=m.value=="reports"?Reports(p.folder).Where(f=>m.files.Contains(f.Name)).Take(10).Select(f=>f.FullName).ToArray():new string[0];
  if(m.value=="reports"&&selected.Length!=m.files.Length)throw new Exception("Actualise la liste et choisis jusqu’à 10 rapports.");

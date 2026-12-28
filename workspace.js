@@ -24,14 +24,47 @@ function toggle(title,obj,key){
  const l=el('label',body),c=el('input',l);c.type='checkbox';c.checked=!!obj[key]
  l.append(title);c.onchange=()=>{obj[key]=c.checked;persist()}
 }
-function summary(q){
+function summary(q){return memoryText(meta(q))}
+const latest=new Map(),syncRequests=new Map()
+function syncProject(q,force=false){
+ syncRequests.set(q.path,force)
+ send('files',{path:q.path})
+}
+function receiveReports(q,m){
  const d=meta(q)
- return [d.rules&&'Consignes du projet : '+d.rules,d.memo&&'État : '+d.memo,d.next&&'Prochaine étape : '+d.next,d.progress&&'Avancement : '+d.progress].filter(Boolean).join('\n').slice(0,3200)
+ const requested=syncRequests.has(q.path),force=syncRequests.get(q.path)===true
+ syncRequests.delete(q.path)
+ latest.set(q.path,m.handoff)
+ q.folder=m.folder
+ d.reports=m.files
+ d.issue=m.issue||m.handoff?.warning||''
+ const updated=importHandoff(d,m.handoff,force)
+ persist()
+ if(panel.open&&target?.path===q.path&&section==='Mémoire'&&(requested||updated)){
+  if(!panel.querySelector('textarea:focus'))openPage('Mémoire',q)
+ }
+ if(p===q)displayProject()
+}
+function memoryField(key,title,d,rows,max){
+ const a=field(key,title,d,rows,max)
+ const hint=el('small',body)
+ const mark=()=>{hint.textContent=d.locks?.[key]?'Modification manuelle conservée · cliquer pour reprendre les mises à jour':'Actualisé par les rapports'}
+ mark()
+ a.addEventListener('input',()=>{d.locks??={};d.locks[key]=true;mark();persist()})
+ hint.style.cursor='pointer'
+ hint.onclick=()=>{
+  if(!d.locks?.[key])return
+  delete d.locks[key]
+  const h=latest.get(target.path)
+  if(h?.[key])d[key]=a.value=h[key]
+  mark();persist();displayProject()
+ }
 }
 function loadProject(q){
  const d=meta(q)
+ latest.delete(q.path)
  $('agent').value=d.agent||'claude'
- if(q.folder)send('files',{path:q.path})
+ send('files',{path:q.path})
 }
 function displayProject(){
  const short=mode.value==='smart'
@@ -44,6 +77,7 @@ function displayProject(){
  $('pin').textContent=d.pin?'★':'☆'
  $('brief').textContent=n?'Aperçu · '+n+' caractères':'Préparer la mémoire'
  if(short&&!n)$('launch').textContent=d.reports?.length?'Préparer la reprise':'Nouvelle session · '+agentName($('agent').value)
+ if(d.sourceName)el('small',cards,d.sourceType+' · '+d.sourceName).title=d.sourceName
  const last=d.records[0]
  if(last)el('small',cards,'Dernière session · '+last.date+' · '+last.title)
  if(d.next)el('p',cards,d.next.slice(0,200))
@@ -153,17 +187,31 @@ function openPage(name,q=p){
  }
  if(!q)return
  if(name==='Mémoire'){
-  el('p',body,'Claude et Codex partagent cette fiche. Seuls les champs ci-dessous sont transmis avec la reprise courte. Les notes privées restent locales.')
+  el('p',body,'La reprise courte partage les deux premiers niveaux avec Claude ou Codex. Les archives restent sur le disque. Les notes privées ne sont jamais incluses.')
+  if(d.sourceName)el('small',body,d.sourceType+' · '+d.sourceName).title=d.sourceName
+  if(d.sourceName&&d.automatic===false)el('small',body,'Actualisation suspendue. La fiche choisie est conservée.')
+  if(d.issue)el('p',body,d.issue).className='coral'
+  const auto=el('label',body),c=el('input',auto);c.type='checkbox';c.checked=d.automatic!==false
+  auto.append('Actualiser la mémoire et les accès depuis le dernier rapport')
+  c.onchange=()=>{d.automatic=c.checked;persist();if(c.checked)syncProject(q)}
   const action=row()
   btn(action,'Voir le texte transmis',()=>openPage('Aperçu',q))
   btn(action,'Dernier rapport',()=>{if(d.reports?.length)preview(q,d.reports[0].Name);else error('Aucun rapport détecté.')})
-  field('rules','Consignes communes',d,2,650)
-  field('memo','Résumé du travail',d,5,1700)
-  field('next','Prochaine étape et tâches restantes',d,2,500)
-  field('progress','Avancement',d,1,160)
+  btn(action,'Actualiser',()=>syncProject(q))
+  if(latest.get(q.path))btn(action,'Réimporter',()=>{
+   if(confirm('Remplacer les champs de la fiche, même modifiés manuellement ? Les consignes personnelles et notes privées seront conservées.'))syncProject(q,true)
+  })
+  el('h3',body,'1 · Mémoire permanente')
+  field('rules','Consignes personnelles conservées',d,2,650)
+  memoryField('permanent','Objectif et décisions durables',d,4,700)
+  el('h3',body,'2 · Mémoire immédiate')
+  memoryField('memo','État du travail et précautions',d,5,1700)
+  memoryField('next','Prochaine étape et validations',d,3,500)
+  memoryField('progress','Avancement',d,1,160)
   field('private','Notes privées · jamais transmises',d,3,4000)
+  el('h3',body,'3 · Archives à la demande')
+  if(!d.reports?.length)el('small',body,'Pas encore de rapport. Utilise Fin de session ou configure le dossier des rapports.')
   if(d.reports?.length){
-   el('h3',body,'Rapports du projet')
    for(const f of d.reports)btn(body,f.date+' · '+f.Name,()=>preview(q,f.Name),'file')
   }
  }
@@ -201,7 +249,14 @@ function openPage(name,q=p){
   if(clips)toggle('Conserver les prochaines captures collées avec Ctrl + V',prefs,'retain')
   else btn(body,'Choisir le dossier des rendus',()=>pick(q,'gallery',false))
   el('p',body,clips?'Clique sur une image pour insérer son chemin dans le brouillon.':'Dernières images du projet. Clique pour les situer dans l’Explorateur.')
-  const folder=d.gallery||d.links.find(l=>/rendu/i.test(l.name))?.path
+  const sources=renderSources(d)
+  const folder=sources.find(l=>l.path===d.activeRender)?.path||sources[0]?.path
+  if(!clips&&sources.length){
+   const choices=row()
+   for(const l of sources)btn(choices,l.name,()=>{d.activeRender=l.path;persist();openPage('Rendus',q)},l.path===folder?'active':'').title=l.path
+   el('small',body,folder).title=folder
+   btn(body,'Ouvrir dans l’Explorateur',()=>send('showPath',{value:folder}),'plain coral')
+  }
   if(!clips&&!folder){el('p',body,'Choisis un dossier pour charger les miniatures.');return}
   send(clips?'clips':'gallery',{path:q.path,value:folder,folder:d.excludes})
  }
@@ -244,6 +299,14 @@ function shortcuts(q,d){
  if(q.folder)btn(actions,'Rapports',()=>send('showPath',{value:q.folder}))
  btn(actions,'Dernier .blend',()=>send('latest',{path:q.path,value:'blend',folder:d.excludes}))
  btn(actions,'Dernier .uproject',()=>send('latest',{path:q.path,value:'ue',folder:d.excludes}))
+ const imports=[...(d.autoLinks||[]),...(d.autoRenders||[])]
+ if(imports.length)el('h3',body,'Accès détectés dans le rapport')
+ for(const l of imports){
+  const a=row()
+  btn(a,l.name,()=>send('launchFile',{value:l.path}),'stretch').title=l.path
+  btn(a,'Explorer',()=>send('showPath',{value:l.path}))
+  if(!d.links.some(v=>v.path===l.path))btn(a,'Conserver',()=>{d.links.push(l);persist();openPage('Raccourcis',q)})
+ }
  el('h3',body,'Accès personnalisés')
  const r=row()
  btn(r,'+ Dossier',()=>pick(q,'link',false))
@@ -308,24 +371,28 @@ function extraMessage(m,s){
    if(!/\.(png|jpe?g|bmp|gif)$/i.test(m.path)){error('Choisis une image PNG, JPEG, BMP ou GIF.');return true}
    d.cover=m.path
    select(p)
-  }else d.gallery=m.path
+  }else d.activeRender=d.gallery=m.path
   persist();openPage(section,target);break
  }
  case 'preview':{
   if(!q)return true
-  const d=meta(q),brief=m.text.split(/\r?\n---\s*(?:\r?\n|$)/)[0].trim().slice(0,1700)
+  const d=meta(q)
   if(previewWanted?.path===m.path&&previewWanted.file===m.value){
    previewWanted=null;body.replaceChildren();el('h3',body,m.value)
    el('pre',body,m.text+(m.truncated?'\n… aperçu tronqué':''))
-   btn(body,'Utiliser le début comme mémoire',()=>{d.memo=brief;persist();displayProject();openPage('Mémoire',q)},'primary')
+   btn(body,'Charger la fiche de cette archive',()=>{
+    if(!confirm('Reprendre cette archive ? Les consignes personnelles, notes et raccourcis manuels seront conservés.'))return
+    if(!m.handoff||!importHandoff(d,m.handoff,true)){error('Pas de fiche exploitable. Sélectionne le texte utile et colle-le dans la mémoire.');return}
+    if(m.value!==d.reports?.[0]?.Name)d.automatic=false
+    persist();displayProject();openPage('Mémoire',q)
+   },'primary')
    btn(body,'Explorer',()=>send('showPath',{value:q.folder+'\\'+m.value}))
-  }else if(!test){
-   d.memo=brief;persist();displayProject()
   }
   break
  }
  case 'gallery':case 'clips':{
   if(!panel.open||target?.path!==m.path||section!==(m.op==='clips'?'Captures':'Rendus'))return true
+  if(m.op==='gallery'&&m.folder!==(meta(q).activeRender&&renderSources(meta(q)).some(l=>l.path===meta(q).activeRender)?meta(q).activeRender:renderSources(meta(q))[0]?.path))return true
   const grid=el('div',body);grid.className='grid'
   if(!m.files?.length)el('p',body,'Aucune image disponible.')
   for(const f of m.files||[]){

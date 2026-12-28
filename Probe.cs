@@ -6,11 +6,11 @@ class Probe {
  Console.WriteLine("PROBE_READY");
  var line=Console.ReadLine();
  var parts=line.Split('"');
- if(parts.Length!=3||!line.Contains("rapport de reprise"))return 2;
+ if(parts.Length!=3||!line.Contains("rapport de reprise")||!line.Contains("ATELIER-V1")||!line.Contains("FIN-ATELIER"))return 2;
  var folder=System.IO.Path.Combine(Environment.CurrentDirectory,"Rapports");
  if(System.IO.Path.GetDirectoryName(parts[1])!=folder||!parts[1].EndsWith(".md"))return 3;
  System.IO.Directory.CreateDirectory(folder);
- using(var f=new System.IO.StreamWriter(System.IO.File.Open(parts[1],System.IO.FileMode.CreateNew)))f.WriteLine("# Test local");
+ using(var f=new System.IO.StreamWriter(System.IO.File.Open(parts[1],System.IO.FileMode.CreateNew)))f.WriteLine("ATELIER-V1\nPERMANENT: Test permanent\nETAT: Test immédiat\nSUITE: Valider\nAVANCEMENT: en attente\nRENDUS: Rapports\nLIEN: Archive | Rapports\nFIN-ATELIER\n# Détail privé de test");
  return 0;
  }
  if(args.Length!=1||args[0]!=Environment.GetEnvironmentVariable("ATELIER_REPRISE"))return 1;

@@ -99,6 +99,7 @@ function closeTab(id,force){
 }
 function start(value,resumeId=null){
  if(!p)return
+ if(value==='smart'&&!test&&!latest.has(p.path))return error('Lecture du rapport en cours. Réessaie dans un instant.')
  const path=p.path,agent=value==='cmd'?'cmd':$('agent').value
  if(!test&&[...sessions.values()].some(t=>t.path.toLowerCase()===path.toLowerCase()&&!t.ended)&&!confirm('Un autre onglet utilise ce dossier. Les modifications simultanées peuvent entrer en conflit. Continuer ?'))return
  const session=resumeId||(agent==='claude'&&!['continue','history'].includes(value)?uuid():'')
@@ -154,7 +155,7 @@ chrome.webview.addEventListener("message",({data:m})=>{
  break
  case 'files':
  const project=projects.find(v=>v.path===m.path)
- if(project){meta(project).reports=m.files;persist()}
+ if(project)receiveReports(project,m)
  if(p?.path!==m.path)return
  $('files').replaceChildren()
  if(!m.files.length)$('files').textContent='Aucun rapport dans ce dossier.'
@@ -164,8 +165,8 @@ chrome.webview.addEventListener("message",({data:m})=>{
  let span=el('span',l);el('div',span,Name.replace(/^\d{4}-\d\d-\d\d_\d{4}_/,'').replaceAll('_',' ')).className='cut';el('small',span,date)
  })
  update()
- if(window.demo)send('result',{value:checked().some(f=>f.includes('Projet - été - 01.md'))?'OK rapport sélectionné':'Erreur de sélection'})
- else if(test&&!serial)start('reports')
+ if(window.demo&&m.files.length)send('result',{value:checked().some(f=>f.includes('Projet - été - 01.md'))&&summary(project).includes('Test permanent')&&summary(project).includes('Test immédiat')&&!summary(project).includes('Détail privé')&&meta(project).autoRenders?.length===1&&meta(project).autoLinks?.length===1?'OK rapport, mémoire et accès':'Erreur de sélection'})
+ else if(test&&!window.demo&&!serial)start('reports')
  break
  case 'picked':$(m.value).value=m.path;break
  case 'started':if(s){s.pending=false;registerSession(s)}showFinish();break
@@ -176,9 +177,9 @@ chrome.webview.addEventListener("message",({data:m})=>{
  break
  case 'saved':{
  const q=projects.find(v=>v.path===m.path)
- if(q){q.folder=m.folder;send('preview',{path:q.path,value:m.file});if(s?.record)s.record.report=m.file}
+ if(q){q.folder=m.folder;if(s?.record)s.record.report=m.file;send('files',{path:q.path})}
  if(s){s.waiting=false;s.saved=m.file;showFinish()}
- if(q&&p===q){mode.value=test?'reports':'smart';refresh();send('files',{path:q.path})}
+ if(q&&p===q){mode.value=test?'reports':'smart';$('reports').hidden=!test;update()}
  break
  }
  case 'error':if(sessions.get(current)?.pending)closeTab(current,true);error(m.value);break
