@@ -13,6 +13,10 @@ class Probe {
  using(var f=new System.IO.StreamWriter(System.IO.File.Open(parts[1],System.IO.FileMode.CreateNew)))f.WriteLine("ATELIER-V1\nPERMANENT: Test permanent\nETAT: Test immédiat\nSUITE: Valider\nAVANCEMENT: en attente\nRENDUS: Rapports\nLIEN: Archive | Rapports\nFIN-ATELIER\n# Détail privé de test");
  return 0;
  }
+ if(args.Length>0&&args[0]=="--test-codex"){
+ if(args.Length!=3||args[1]!="--no-daemon")return 4;
+ args=new[]{args[2]};
+ }
  if(args.Length!=1||args[0]!=Environment.GetEnvironmentVariable("ATELIER_REPRISE"))return 1;
  Console.WriteLine("PROMPT_OK");
  return 0;

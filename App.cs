@@ -129,9 +129,11 @@ partial class App:Form {
  bool codex=m.agent=="codex";
  if(mode=="cmd")return "";
  var exe=FindCli(codex?"codex":"claude");
- if(!File.Exists(exe))throw new Exception("Claude Code introuvable dans "+exe);
+ if(!File.Exists(exe))throw new Exception((codex?"Codex":"Claude Code")+" introuvable dans "+exe);
  Environment.SetEnvironmentVariable("ATELIER_CLI",exe);
  string args="/s /k \"\"%ATELIER_CLI%\"";
+ // The desktop CLI may lack the local package required by the shared server.
+ if(codex)args+=" --no-daemon";
  Guid uuid;
  if(mode=="continue")args+=codex?" resume --last":" --continue";
  else if(mode=="history")args+=codex?" resume":" --resume";
@@ -232,6 +234,7 @@ partial class App:Form {
  if(m.id==1&&(m.value!="reports"||selected.Length<1))throw new Exception("Test reports");
  Environment.SetEnvironmentVariable("ATELIER_PROBE",Path.Combine(home,"Probe.exe"));
  args=args.Replace("%ATELIER_CLI%","%ATELIER_PROBE%");
+ if(codexTest)args=args.Replace("%ATELIER_PROBE%\"","%ATELIER_PROBE%\" --test-codex");
  args=args.Substring(0,args.Length-1)+" && \"%ATELIER_CLI%\" --version\"";
  }
  try{
