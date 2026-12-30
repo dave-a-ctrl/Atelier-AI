@@ -1,10 +1,15 @@
 ﻿param([switch]$Codex)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
-foreach($file in 'ui.js','paths.js','workspace.js','memory.js'){
+foreach($file in 'ui.js','studio.js','paths.js','workspace.js','memory.js'){
  node --check $file
  if($LASTEXITCODE){throw $file}
 }
+$csc="$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+& $csc /nologo /target:exe /main:TestStudio /platform:x64 /out:bin/TestStudio.exe /r:System.Web.Extensions.dll /r:bin/Microsoft.Web.WebView2.Core.dll /r:bin/Microsoft.Web.WebView2.WinForms.dll TestStudio.cs App.cs Pty.cs Windows.cs Workspace.cs Handoff.cs Relocation.cs Studio.cs Transcript.cs Vault.cs
+if($LASTEXITCODE){throw 'Compilation des tests'}
+.\bin\TestStudio.exe
+if($LASTEXITCODE){throw 'Tests natifs'}
 node test-memory.js
 if($LASTEXITCODE){throw 'mémoire'}
 node test-paths.js

@@ -40,7 +40,12 @@ partial class App:Form {
  const string Twice="Atelier AI est déjà ouvert";
  if(!args.Any(a=>a.StartsWith("--test"))&&System.Diagnostics.Process.GetProcesses().Count(v=>v.ProcessName.StartsWith("AtelierAI",StringComparison.OrdinalIgnoreCase)&&v.MainWindowTitle!=Twice)>1){
  MessageBox.Show("Sa fenêtre est dans la barre des tâches, ou cachée près de l’horloge : clique sur la flèche, puis double-clique sur son icône.\n\nPour passer à une autre version, ferme d’abord celle qui est ouverte.",Twice);return;}
- Application.Run(new App(args.Contains("--test")));}
+ bool first;
+ using(var gate=new System.Threading.Mutex(true,@"Local\AtelierAI-Workspace-v3",out first)){
+ if(!first&&!args.Any(a=>a.StartsWith("--test"))){MessageBox.Show(Twice);return;}
+ Application.Run(new App(args.Contains("--test")));
+ GC.KeepAlive(gate);
+ }}
  App(bool testing){
  test=testing||demo||codexTest;
  dataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtelierAI",test?"Tests":"Data");
@@ -50,7 +55,7 @@ partial class App:Form {
  Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  StartPosition=FormStartPosition.CenterScreen;BackColor=System.Drawing.Color.FromArgb(21,23,28);Controls.Add(web);
  SetupWorkspace();
- FormClosing+=(s,e)=>{if(!test&&terms.Count>0&&MessageBox.Show(this,"Pense à demander un rapport avec Fin de session avant de quitter. Fermer tous les onglets et interrompre les tâches en cours ?","Atelier AI",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)e.Cancel=true;};
+ FormClosing+=ClosingStudio; telemetry.Tick+=(sender,eventArgs)=>{foreach(var pair in live.ToArray())Poll(pair.Key,pair.Value);}; FormClosed+=(sender,eventArgs)=>{telemetry.Dispose();live.Clear();};
  FormClosed+=(s,e)=>{foreach(var p in terms.Values)p.Dispose();};
  Shown+=async(s,e)=>{
  try{
@@ -94,7 +99,7 @@ partial class App:Form {
  void Error(string msg){if(test)Finish(msg);else Post(new{op="error",value=msg});}
  void Ui(Action fn){try{if(!IsDisposed&&IsHandleCreated)BeginInvoke(fn);}catch(InvalidOperationException){}}
  void Save(){if(test)return;var tmp=settings+".tmp";File.WriteAllText(tmp,json.Serialize(projects));if(File.Exists(settings))File.Replace(tmp,settings,settings+".bak");else File.Move(tmp,settings);}
- void ListProjects(){Post(new{op="projects",projects,test,demo,codexTest});}
+ void ListProjects(){Post(new{op="projects",projects,test,demo,codexTest,release=Release});}
  void RequestReport(int id){
  Pty t;string path;
  var exe=demo?"Probe.exe":agents.ContainsKey(id)&&agents[id]=="codex"?"codex.exe":"claude.exe";
@@ -188,7 +193,7 @@ partial class App:Form {
  }
  void Dispatch(Msg m){
  Pty t;
- if(Extra(m))return;
+ if(Studio(m)||Extra(m))return;
  if(m.op=="reveal"){
  string root;
  if(!paths.TryGetValue(m.id,out root))throw new Exception("Onglet introuvable.");
@@ -216,7 +221,7 @@ partial class App:Form {
  return;}
  if(m.op=="input"){if(terms.TryGetValue(m.id,out t))t.Send(m.value);return;}
  if(m.op=="size"){if(terms.TryGetValue(m.id,out t))t.Resize(m.x,m.y);return;}
- if(m.op=="close"){waiting.Remove(m.id);StopTrack(m.id);agents.Remove(m.id);paths.Remove(m.id);if(terms.TryGetValue(m.id,out t)){terms.Remove(m.id);t.Dispose();}return;}
+ if(m.op=="close"){waiting.Remove(m.id);Unfollow(m.id);StopTrack(m.id);agents.Remove(m.id);paths.Remove(m.id);if(terms.TryGetValue(m.id,out t)){terms.Remove(m.id);t.Dispose();}return;}
  if(m.op=="browse"){
  BeginInvoke(new Action(delegate{
  try{
@@ -309,9 +314,9 @@ partial class App:Form {
  try{
  terms[m.id]=new Pty(work,args,m.x,m.y,
  b=>Ui(()=>Post(new{op="data",m.id,b})),
- ()=>Ui(()=>{StopTrack(m.id);terms.Remove(m.id);Post(new{op="end",m.id});}));
+ ()=>Ui(()=>{Unfollow(m.id);StopTrack(m.id);terms.Remove(m.id);Post(new{op="end",m.id});}));
  }finally{Environment.SetEnvironmentVariable("ATELIER_PROBE",null);Environment.SetEnvironmentVariable("ATELIER_REPRISE",null);Environment.SetEnvironmentVariable("ATELIER_CLI",null);}
- paths[m.id]=p.path;agents[m.id]=m.agent;
+ paths[m.id]=p.path;agents[m.id]=m.agent;StartMonitor(m,p);
  try{Track(m.id,p.path,m.excludes);}catch(Exception ex){Post(new{op="change",m.id,kind="Error",value=ex.Message});}
  projects.Remove(p);projects.Insert(0,p);Post(new{op="started",m.id});Save();ListProjects();
  }

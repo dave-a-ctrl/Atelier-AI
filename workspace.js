@@ -81,7 +81,7 @@ function displayProject(){
  const last=d.records[0]
  if(last)el('small',cards,'Dernière session · '+last.date+' · '+last.title)
  if(d.next)el('p',cards,d.next.slice(0,200))
- for(const name of ['Mémoire','Sessions','Raccourcis','Rendus'])btn(cards,name,()=>openPage(name))
+ for(const name of ['Tableau de bord','Mémoire','Historique','Sauvegardes'])btn(cards,name,()=>openPage(name))
  if(restoreList.length)btn(cards,'Projets précédents ('+restoreList.length+')',()=>openPage('Retour'))
 }
 function rememberTabs(){
@@ -120,7 +120,7 @@ function registerSession(s){
  d.records.unshift(s.record);d.records.length=Math.min(32,d.records.length)
  setState(s,'idle');rememberTabs()
 }
-const states={idle:'Disponible',busy:'En cours',ask:'Validation requise',done:'Terminé',ended:'Fermé'}
+const states={interrupted:'Interrompu',idle:'Disponible',busy:'En cours',ask:'Validation requise',done:'Terminé',ended:'Fermé'}
 function setState(s,state){
  if(s.state!==state){
   if(state==='busy')s.since=Date.now()
@@ -144,33 +144,36 @@ function observe(s,text){
  if(sid&&s.record){s.record.session=s.session=sid[1];persist()}
  if(s.resumed&&/No conversation found/.test(plain)){s.resumed=false;error('Claude ne retrouve pas cette conversation dans ce dossier. Choisis « Reprise courte » pour continuer avec la mémoire du projet.')}
  if(/do you want to (?:allow|proceed)|would you like to (?:run|make|allow)|yes,? and don.t ask|autoriser cette|allow once|approve this|waiting for approval/i.test(plain))setState(s,'ask')
- else if(/esc to interrupt|esc to cancel|working…|thinking…/i.test(plain))setState(s,'busy')
- else if(s.state==='busy'&&/worked for \d|baked for \d|cooked for \d|crunched for \d|✻ .* for \d/i.test(plain))setState(s,'done')
+ else if(!s.stats&&/esc to interrupt|esc to cancel|working…|thinking…/i.test(plain))setState(s,'busy')
+ else if(!s.stats&&s.state==='busy'&&/worked for \d|baked for \d|cooked for \d|crunched for \d|✻ .* for \d/i.test(plain))setState(s,'done')
 }
 setInterval(()=>{
  for(const s of sessions.values()){
-  if(s.state==='busy'&&s.sawOutput&&Date.now()-s.last>12000)setState(s,'done')
   if(s.id===current){
    const seconds=Math.floor((s.state==='busy'?Date.now()-s.since:s.duration||0)/1000)
-   $('status').textContent=states[s.state]+' · '+Math.floor(seconds/60)+' min '+seconds%60+' s · '+(s.context?s.context+' · ':'')+s.path
-   $('status').title='État estimé via le terminal · '+s.path
+   $('status').textContent=states[s.state]+' · '+Math.floor(seconds/60)+' min '+seconds%60+' s · '+(s.stats?.total?countFR(s.stats.total)+' tokens · ':'')+(s.context?s.context+' · ':'')+s.path
+   $('status').title=(s.monitorIssue||usageText(s.stats))+' · '+s.path
    $('activity').textContent='Activité · '+s.changes.length
   }
  }
 },1000)
-function openPage(name,q=p){
+function openPage(name,q=p,record=null,query='',offset=0){
  target=q;section=name
  if(!panel.open)panel.showModal()
  body.replaceChildren();$('sections').replaceChildren()
  $('panelTitle').textContent=(q?q.name+'  /  ':'')+name
- if(q)for(const page of ['Mémoire','Sessions','Raccourcis','Rendus','Activité','Prompts','Options'])btn($('sections'),page,()=>openPage(page,q),name===page?'active':'plain')
+ if(q)for(const page of ['Tableau de bord','Mémoire','Sessions','Historique','Raccourcis','Rendus','Activité','Sauvegardes','Consommation','Prompts','Options'])btn($('sections'),page,()=>openPage(page,q),name===page?'active':'plain')
  const d=q?meta(q):null
+ if(studioPage(name,q,d,record,query,offset))return
  if(name==='Options'){
-  toggle('Notifications Windows de fin et de validation (détection estimée)',prefs,'notify')
+  btn(body,'À propos · Atelier AI '+release,()=>openPage('À propos',q),'primary')
+  toggle('Demander automatiquement le rapport à la fermeture des sessions disponibles',prefs,'autoReport')
+  el('small',body,'Une requête peut consommer des tokens. Laisse la saisie du client vide avant de fermer.')
+  toggle('Notifications Windows de fin et de validation',prefs,'notify')
   toggle('Proposer les onglets précédents au démarrage',prefs,'reopen')
   toggle('Garder les 12 dernières images collées par projet sur ce PC',prefs,'retain')
   toggle('Retenir les messages insérés via Rédiger (50 par projet)',prefs,'history')
-  el('p',body,'Les historiques enregistrés restent sur ce PC. Aucun envoi automatique au redémarrage. Les états sont estimés à partir du terminal. Après 12 secondes de silence, une tâche peut sembler terminée alors qu’elle continue.')
+  el('p',body,'Les historiques enregistrés restent sur ce PC. Aucun envoi automatique au redémarrage. Les événements des clients alimentent les états et les compteurs. Sans journal compatible, seuls les indices visibles du terminal sont disponibles.')
   if(q){
    field('excludes','Dossiers supplémentaires à ignorer, séparés par des virgules',d,2)
    btn(body,'Effacer les messages mémorisés',()=>{d.messages=[];persist();openPage(name,q)})
@@ -223,11 +226,13 @@ function openPage(name,q=p){
   btn(body,'Modifier',()=>openPage('Mémoire',q))
  }
  if(name==='Sessions'){
+  btn(body,'Rechercher dans les conversations',()=>openPage('Historique',q),'primary')
   btn(body,'Parcourir les conversations de '+agentName($('agent').value),()=>{panel.close();select(q);start('history')})
   if(!d.records.length)el('p',body,'Les sessions ouvertes ici apparaîtront dans cette liste.')
   for(const r of d.records){
    const line=row()
    btn(line,r.date+' · '+r.title,()=>resume(q,r),'stretch')
+   if(r.session)btn(line,'Lire',()=>openPage('Historique',q,r))
    if(r.report)btn(line,'Rapport',()=>preview(q,r.report))
    btn(line,'Fichiers',()=>showChanges(q,r.changes))
   }
@@ -235,12 +240,7 @@ function openPage(name,q=p){
  if(name==='Activité'){
   const s=sessions.get(current)
   el('p',body,'Suivi des fichiers du dossier pendant la session, y compris les changements faits par d’autres logiciels. Les caches et les exclusions des options sont ignorés.')
-  btn(body,'Créer une copie de restauration',()=>{
-   if(!confirm('Copier les fichiers locaux hors caches dans les données Atelier AI ? Maximum 100 Mo par fichier, 2 Go et 20 000 fichiers. La copie peut contenir des informations privées.'))return
-   send('backup',{path:q.path,value:d.excludes});el('p',body,'Copie en cours…')
-  })
-  btn(body,'Ouvrir les copies',()=>send('copies',{path:q.path}))
-  el('small',body,'Pour restaurer, recopie les fichiers voulus depuis une copie complète. Les dossiers .part sont incomplets.')
+  btn(body,'Sauvegardes et restauration',()=>openPage('Sauvegardes',q))
   const changes=s?.path===q.path?s.changes:d.records[0]?.changes
   renderChanges(q,changes)
  }
@@ -330,6 +330,7 @@ function appendDraft(text,id=current){
  box.focus()
 }
 function extraMessage(m,s){
+ if(studioMessage(m,s))return true
  const q=projects.find(v=>v.path===m.path)
  switch(m.op){
  case 'cover':{
@@ -357,7 +358,7 @@ function extraMessage(m,s){
   break
  case 'latest':send('launchFile',{value:m.value});break
  case 'backup':
-  if(test){if(m.count>0)exerciseMove();else send('result',{value:'Erreur copie'});break}
+  if(test){if(m.count>0){window.probingHistory=true;openPage('Historique',p)}else send('result',{value:'Erreur copie'});break}
   if(panel.open)el('p',body,'Copie terminée · '+m.count+' fichiers · '+m.value)
   else send('notify',{value:'Copie terminée · '+m.count+' fichiers'})
   break
@@ -410,7 +411,7 @@ function extraMessage(m,s){
 $('agent').onchange=()=>{if(p){meta(p).agent=$('agent').value;persist()}update()}
 $('panelClose').onclick=()=>panel.close()
 $('pin').onclick=()=>{meta(p).pin=!meta(p).pin;persist();select(p)}
-$('dash').onclick=()=>openPage('Mémoire')
+$('dash').onclick=()=>openPage('Tableau de bord')
 $('brief').onclick=()=>openPage(summary(p)?'Aperçu':'Mémoire')
 $('settings').onclick=()=>openPage('Options')
 const activeProject=()=>projects.find(q=>q.path===sessions.get(current)?.path)||p
@@ -491,7 +492,7 @@ document.addEventListener('keydown',e=>{
 new ResizeObserver(()=>layoutTabs(false)).observe($('screen'))
 
 function exerciseUI(){
- for(const page of ['Mémoire','Sessions','Raccourcis','Rendus','Activité','Prompts','Options'])openPage(page,p)
+ for(const page of ['Mémoire','Sessions','Raccourcis','Rendus','Activité','Prompts','Options','À propos','Tableau de bord','Consommation'])openPage(page,p)
  panel.close()
  const d=meta(p);d.memo='UNIQUE';d.private='ABSENT'
  if(!summary(p).includes('UNIQUE')||summary(p).includes('ABSENT'))throw Error('Mémoire privée')
@@ -513,5 +514,5 @@ function exerciseMove(){
 function checkMove(m){
  const d=meta(p),from=window.moving
  window.moving=''
- return p.path===from+' 2'&&p.copies===from&&m.files[0]?.Name==='moved.md'&&d.memo==='UNIQUE'&&d.links[0].path===p.path+'\\Rapports'&&d.links[1].path===from+' 3\\a.md'&&!store.projects[from]?'OK interface, mémoire, division, reprise, copie, emplacement':'Erreur emplacement'
+ return p.path===from+' 2'&&p.copies===from&&m.files[0]?.Name==='moved.md'&&d.memo==='UNIQUE'&&d.links[0].path===p.path+'\\Rapports'&&d.links[1].path===from+' 3\\a.md'&&!store.projects[from]?'OK interface, mémoire, division, reprise, copie, historique, recherche, emplacement':'Erreur emplacement'
 }

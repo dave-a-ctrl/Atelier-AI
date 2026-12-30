@@ -83,7 +83,7 @@ $('finish').onclick=()=>{
 $('stopwatch').onclick=()=>{
  const s=sessions.get(current)
  if(!confirm('Arrêter la détection du fichier ? La demande déjà envoyée au client reste active.'))return
- send('cancelWatch',{id:current});s.waiting=false;s.target='';showFinish()
+ closing=null;send('cancelWatch',{id:current});s.waiting=false;s.target='';showFinish()
 }
 function showSelection(){
  $('reveal').hidden=!sessions.get(current)?.term.hasSelection()
@@ -108,7 +108,7 @@ function activate(id){
 }
 function closeTab(id,force){
  let s=sessions.get(id)
- if(!force&&!s.ended&&!confirm(s.waiting?'Le rapport n’a pas encore été détecté. Fermer quand même ?':(!s.saved&&s.agent!=='cmd'?'Aucun rapport demandé depuis la dernière activité. Annule pour utiliser « Fin de session ». Fermer quand même ?':'Fermer cet onglet et interrompre les tâches en cours ?')))return
+ if(!force&&!test&&!s.ended){closingRequest([id],false);return}
  send('close',{id});s.term.dispose();s.box.remove();s.tab.remove();sessions.delete(id);rememberTabs();layoutTabs()
  if(current===id)activate([...sessions.keys()].pop()||0)
 }
@@ -116,7 +116,6 @@ function start(value,resumeId=null){
  if(!p)return
  if(value==='smart'&&!test&&!latest.has(p.path))return error('Lecture du rapport en cours. Réessaie dans un instant.')
  const path=p.path,agent=value==='cmd'?'cmd':$('agent').value
- if(!test&&[...sessions.values()].some(t=>t.path.toLowerCase()===path.toLowerCase()&&!t.ended)&&!confirm('Un autre onglet utilise ce dossier. Les modifications simultanées peuvent entrer en conflit. Continuer ?'))return
  const session=resumeId||(agent==='claude'&&!['continue','history'].includes(value)?uuid():'')
  const brief=value==='smart'?summary(p):''
  if(value==='smart'&&!brief&&meta(p).reports?.length){openPage('Mémoire');preview(p,meta(p).reports[0].Name);return}
@@ -184,7 +183,7 @@ chrome.webview.addEventListener("message",({data:m})=>{
  let span=el('span',l);el('div',span,Name.replace(/^\d{4}-\d\d-\d\d_\d{4}_/,'').replaceAll('_',' ')).className='cut';el('small',span,date)
  })
  update()
- if(window.demo&&m.files.length)send('result',{value:checked().some(f=>f.includes('Projet - été - 01.md'))&&summary(project).includes('Test permanent')&&summary(project).includes('Test immédiat')&&!summary(project).includes('Détail privé')&&meta(project).autoRenders?.length===1&&meta(project).autoLinks?.length===1?'OK rapport, mémoire et accès':'Erreur de sélection'})
+ if(window.demo&&m.files.length)send('result',{value:!closing&&sessions.size===0&&checked().some(f=>f.includes('Projet - été - 01.md'))&&summary(project).includes('Test permanent')&&summary(project).includes('Test immédiat')&&!summary(project).includes('Détail privé')&&meta(project).autoRenders?.length===1&&meta(project).autoLinks?.length===1?'OK rapport automatique, fermeture, mémoire et accès':'Erreur de sélection'})
  else if(test&&!window.demo&&!serial)start('reports')
  else if(window.moving&&p.path!==window.moving)send('result',{value:checkMove(m)})
  break
@@ -207,6 +206,7 @@ chrome.webview.addEventListener("message",({data:m})=>{
  case 'started':if(s){s.pending=false;registerSession(s)}showFinish();break
  case 'waiting':if(s){s.target=m.file;showFinish()}break
  case 'failed':
+ closing=null
  if(s){s.waiting=false;s.target='';showFinish()}
  if(window.demo)send('result',{value:m.value});else error(m.value)
  break
@@ -214,6 +214,8 @@ chrome.webview.addEventListener("message",({data:m})=>{
  const q=projects.find(v=>v.path===m.path)
  if(q){q.folder=m.folder;if(s?.record)s.record.report=m.file;send('files',{path:q.path})}
  if(s){s.waiting=false;s.saved=m.file;showFinish()}
+ if(window.demo&&s)setState(s,'done')
+ if(closing)nextClose()
  if(q&&p===q){mode.value=test?'reports':'smart';$('reports').hidden=!test;update()}
  break
  }
@@ -228,12 +230,12 @@ chrome.webview.addEventListener("message",({data:m})=>{
   break
  }
  output+=b
- if(window.demo&&output.includes('PROBE_READY')&&!window.sent){window.sent=true;$('finish').click()}
+ if(window.demo&&output.includes('PROBE_READY')&&!window.sent){window.sent=true;prefs.autoReport=true;closingRequest([current],false)}
  if(output.includes('PROMPT_OK')&&output.includes(window.versionMarker)&&!window.sent){window.sent=true;send('input',{id:m.id,value:'echo ATELIER_%CD%\r'})}
  if(output.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'').replace(/[\r\n]/g,'').includes('ATELIER_'+p.path)&&!window.tested){window.tested=true;exerciseUI()}
  }
  break
- case 'end':if(s){s.ended=true;setState(s,'ended');showFinish();s.term.writeln('\r\n[Session terminée]')}break
+ case 'end':if(s){s.ended=true;setState(s,'ended');if(closing)nextClose();showFinish();s.term.writeln('\r\n[Session terminée]')}break
  }
 })
 window.onerror=(msg,url,line)=>send('result',{value:msg+' '+line})

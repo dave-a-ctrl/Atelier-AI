@@ -20,9 +20,9 @@ tar.exe -xf deps/fit.tgz -C deps package/lib/addon-fit.js package/LICENSE
 if($LASTEXITCODE){throw 'addon-fit'}
 Copy-Item deps/package/lib/addon-fit.js bin/lib/package/lib/
 Copy-Item deps/package/LICENSE bin/LICENSE-fit.txt
-Copy-Item index.html,atelier.ico,paths.js,memory.js,ui.js,workspace.js,workspace.css bin
+Copy-Item index.html,atelier.ico,paths.js,memory.js,ui.js,workspace.js,workspace.css,studio.js,studio.css bin
 $csc="$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /target:winexe /platform:x64 /win32icon:atelier.ico /out:bin/AtelierAI.exe /r:System.Web.Extensions.dll /r:bin/Microsoft.Web.WebView2.Core.dll /r:bin/Microsoft.Web.WebView2.WinForms.dll App.cs Pty.cs Windows.cs Workspace.cs Handoff.cs Relocation.cs
+& $csc /nologo /target:winexe /platform:x64 /win32icon:atelier.ico /out:bin/AtelierAI.exe /r:System.Web.Extensions.dll /r:bin/Microsoft.Web.WebView2.Core.dll /r:bin/Microsoft.Web.WebView2.WinForms.dll App.cs Pty.cs Windows.cs Workspace.cs Handoff.cs Relocation.cs Studio.cs Transcript.cs Vault.cs
 if($LASTEXITCODE){throw 'Compilation'}
 & $csc /nologo /out:bin/Probe.exe Probe.cs
 if($LASTEXITCODE){throw 'Probe'}

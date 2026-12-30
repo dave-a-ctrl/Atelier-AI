@@ -113,22 +113,8 @@ partial class App {
  }
  async void Background(Msg m,Project p){
   try{
-   string root=Work(p),store=BackupRoot(p.path);
+   string root=Work(p);
    var result=await Task.Run<object>(delegate{
-    if(m.op=="backup"){
-     if(store.StartsWith(root.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase))throw new Exception("Le dossier des copies se trouve dans le projet.");
-     string dest=Path.Combine(store,DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss_fff"));
-     long total=0;int count=0;
-     foreach(var f in Walk(root,m.value)){
-      if(f.Length>100L*1024*1024||total+f.Length>2L*1024*1024*1024||count>=20000)throw new Exception("Copie incomplète. Limite de 100 Mo par fichier, 2 Go ou 20 000 fichiers. Exclure les dossiers volumineux.");
-      var target=Path.Combine(dest+".part",f.FullName.Substring(root.TrimEnd('\\').Length+1));
-      Directory.CreateDirectory(Path.GetDirectoryName(target));f.CopyTo(target,false);
-      count++;total+=f.Length;
-     }
-     if(count==0)throw new Exception("Aucun fichier à sauvegarder.");
-     Directory.Move(dest+".part",dest);
-     return new{op="backup",p.path,value=dest,count};
-    }
     if(m.op=="latest"){
      var ext=m.value=="blend"?".blend":".uproject";
      var newest=Walk(root,m.folder).Where(f=>f.Extension.ToLowerInvariant()==ext).OrderByDescending(f=>f.LastWriteTimeUtc).FirstOrDefault();
@@ -190,7 +176,7 @@ partial class App {
   if(p==null)return false;
   switch(m.op){
    case "cover":Post(new{op=m.op,m.path,value=Thumb(Local(m.value))});return true;
-   case "gallery":case "backup":case "latest":Background(m,p);return true;
+   case "gallery":case "latest":Background(m,p);return true;
    case "copies":
     var store=BackupRoot(p.path);
     if(!Directory.Exists(store))throw new Exception("Aucune copie locale pour ce projet.");
