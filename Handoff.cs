@@ -15,7 +15,7 @@ public sealed class Handoff {
  public string source,stamp,permanent="",memo="",next="",progress="",warning="";
  public bool structured;
  public List<Link> renders=new List<Link>(), links=new List<Link>();
- private string root;
+ private string root;private string[] places;
  static string Short(string s,int max){
   s=Regex.Replace(s.Replace("**","").Replace("\u0060",""),@"\s+"," ").Trim();
   if(s.Length<=max)return s;
@@ -27,6 +27,7 @@ public sealed class Handoff {
   return m.Success?m.Groups[1].Value.Trim():"";
  }
  static string Join(params string[] values){return String.Join(" ",values.Where(s=>!String.IsNullOrWhiteSpace(s)));}
+ static bool LocalDisk(string path){return path.Length>3&&path.Length<259&&new DriveInfo(Path.GetPathRoot(path)).DriveType==DriveType.Fixed;}
  void Resource(string name,string raw,bool render){
   if(raw.Length>512||String.IsNullOrWhiteSpace(raw))return;
   try{
@@ -34,7 +35,10 @@ public sealed class Handoff {
    if(val.StartsWith("\\")||val.Contains("..\\")||val.Contains("://")||val.IndexOfAny(new[]{'*','?','|','"'})>=0)return;
    if(val.Contains(":")&&!Regex.IsMatch(val,@"^[a-zA-Z]:\\[^:]*$"))return;
    var path=Path.GetFullPath(Path.Combine(root,val)).TrimEnd('\\');
-   if(path.Length<4||path.Length>258||new DriveInfo(Path.GetPathRoot(path)).DriveType!=DriveType.Fixed)return;
+   if(!LocalDisk(path))return;
+   // A link written before a move: keep its place of today.
+   path=Relocation.Follow(places,root,path);
+   if(!LocalDisk(path))return;
    bool dir=Directory.Exists(path);
    if(!dir&&(render||!File.Exists(path)||!Regex.IsMatch(path,@"(?i)\.(blend|uproject|jpg|jpeg|png|bmp|md|pdf|txt)$")))return;
    for(string cur=path;!String.IsNullOrEmpty(cur);cur=Path.GetDirectoryName(cur)){
@@ -102,10 +106,10 @@ public sealed class Handoff {
    }
   }
  }
- public static Handoff Read(string project,string path){
+ public static Handoff Read(string project,string path,string[] places=null){
   var file=new FileInfo(path);
   if(!file.Exists||file.Length>2000000||(file.Attributes&FileAttributes.ReparsePoint)!=0)return null;
-  var result=new Handoff{root=project,source=file.Name,stamp=file.FullName+"|"+file.LastWriteTimeUtc.Ticks+"|"+file.Length};
+  var result=new Handoff{root=project,places=places??new string[0],source=file.Name,stamp=file.FullName+"|"+file.LastWriteTimeUtc.Ticks+"|"+file.Length};
   string text;
   using(var reader=file.OpenText()){
    var buffer=new char[64000];

@@ -1,9 +1,11 @@
 ﻿// The archive stays on disk. Keep machine-generated values separate from personal notes.
 const autoFields=['permanent','memo','next','progress']
+// The same report, wherever its folder is now.
+const reportId=stamp=>(stamp||'').split('\\').pop()
 function importHandoff(d,h,force=false){
  if(!h)return false
  if(d.automatic===false&&!force)return false
- if(d.sourceStamp===h.stamp&&!force)return false
+ if(reportId(d.sourceStamp)===reportId(h.stamp)&&!force)return false
  if(h.warning&&!h.memo&&!h.permanent&&!h.next)return false
  d.locks??={}
  if(!d.sourceStamp){
@@ -40,4 +42,36 @@ function renderSources(d){
  }
  return out
 }
-if(typeof module!=='undefined')module.exports={memoryText,importHandoff,renderSources}
+// Something of its own: what comes from a report can be read again.
+const holds=d=>!!(d.rules||d.private||autoFields.some(k=>d[k]&&(d.locks?.[k]||!d.sourceStamp))||[d.records,d.messages,d.links].some(v=>v?.length))
+// Folders that have such a memory here, listed or not. A damaged record blocks nothing.
+const kept=store=>Object.keys(store.projects).filter(k=>{try{return holds(store.projects[k])}catch{return false}})
+// Every absolute path kept in a record.
+const held=d=>[d.activeRender,d.gallery,d.cover,...[d.links,d.autoLinks,d.autoRenders].flatMap(v=>(v||[]).map(l=>l?.path))].filter(Boolean)
+// Applies each move once, oldest first. Its id is saved in the same value as the memory: an interrupted move runs again at the next start.
+function relocate(store,projects,tabs){
+ const done=store.moves??=[]
+ let count=0
+ for(const m of projects.flatMap(q=>q.moves||[]).filter(m=>!done.includes(m.id)).sort((a,b)=>a.id<b.id?-1:1)){
+  const d=store.projects[m.from],other=store.projects[m.to]
+  if(d){
+   const now=v=>m.now[m.files.indexOf(v)]??v
+   const next={...d,activeRender:now(d.activeRender),gallery:now(d.gallery),cover:now(d.cover)}
+   for(const key of ['links','autoLinks','autoRenders'])if(d[key])next[key]=d[key].filter(Boolean).map(l=>({...l,path:now(l.path)}))
+   if(!other||holds(next)||!holds(other)){
+    // Never erased: kept aside under its own key.
+    if(other&&holds(other))store.projects[m.to+' · '+m.id]=other
+    store.projects[m.to]=next
+   }
+   delete store.projects[m.from]
+   // A project leaving a wrong folder gives back the memory kept aside there. Only a move id holds a colon, never a folder name.
+   const aside=Object.keys(store.projects).filter(k=>k.startsWith(m.from+' · ')&&k.includes(':',m.from.length)).pop()
+   if(aside){store.projects[m.from]=store.projects[aside];delete store.projects[aside]}
+   count++
+  }
+  for(const t of tabs)if(t.path===m.from)t.path=m.to
+  done.push(m.id)
+ }
+ return count
+}
+if(typeof module!=='undefined')module.exports={memoryText,importHandoff,renderSources,held,kept,relocate}

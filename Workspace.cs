@@ -105,16 +105,17 @@ partial class App {
   }catch{return null;}
  }
  string BackupRoot(string root){
+  // A moved project keeps the copies filed under its first path.
+  var p=projects.Find(v=>v.path==root);if(p!=null)root=p.copies??root;
   using(var sha=System.Security.Cryptography.SHA256.Create()){
    return Path.Combine(dataRoot,"Copies",BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(root.ToUpperInvariant()))).Replace("-","").Substring(0,20));
   }
  }
  async void Background(Msg m,Project p){
   try{
-   string root=Dir(p.path);
+   string root=Work(p),store=BackupRoot(p.path);
    var result=await Task.Run<object>(delegate{
     if(m.op=="backup"){
-     var store=BackupRoot(root);
      if(store.StartsWith(root.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase))throw new Exception("Le dossier des copies se trouve dans le projet.");
      string dest=Path.Combine(store,DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss_fff"));
      long total=0;int count=0;
@@ -180,7 +181,8 @@ partial class App {
   if(m.op=="launchFile"){
    string target=Local(m.value);
    if(Directory.Exists(target)){ProjectPath.Show(dataRoot,target);return true;}
-   if(!File.Exists(target)||!new[]{".blend",".uproject",".png",".jpg",".jpeg",".bmp",".pdf",".txt",".md"}.Contains(Path.GetExtension(target).ToLowerInvariant()))throw new Exception("Format non pris en charge. Utilise l’Explorateur.");
+   if(!File.Exists(target))throw new Exception("Fichier introuvable : "+target+". Il a peut-être été déplacé ou renommé.");
+   if(!new[]{".blend",".uproject",".png",".jpg",".jpeg",".bmp",".pdf",".txt",".md"}.Contains(Path.GetExtension(target).ToLowerInvariant()))throw new Exception("Format non pris en charge. Utilise l’Explorateur.");
    if(MessageBox.Show(this,"Ouvrir avec l’application associée ? Un projet peut contenir du code.\n"+target,"Atelier AI",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)Process.Start(new ProcessStartInfo(target){UseShellExecute=true});
    return true;
   }
@@ -203,7 +205,7 @@ partial class App {
     var buf=new char[48000];
     using(var reader=report.OpenText()){
      var text=new string(buf,0,reader.ReadBlock(buf,0,buf.Length));
-     Post(new{op=m.op,m.path,m.value,text,handoff=Handoff.Read(p.path,report.FullName),truncated=!reader.EndOfStream});
+     Post(new{op=m.op,m.path,m.value,text,handoff=Handoff.Read(p.path,report.FullName,Places(p)),truncated=!reader.EndOfStream});
     }return true;
   }
   return false;

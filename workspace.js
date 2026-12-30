@@ -8,7 +8,7 @@ let section='',target,restored=false,splitPair=[],previewWanted,restoreList=[...
 function uuid(){return crypto.randomUUID?.()||'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>((crypto.getRandomValues(new Uint8Array(1))[0]&(c==='x'?15:3))|(c==='x'?0:8)).toString(16))}
 function persist(){
  if(test)return
- try{localStorage.setItem(storageKey,JSON.stringify(store))}catch{error('Stockage local plein. Réduis les historiques.')}
+ try{localStorage.setItem(storageKey,JSON.stringify(store));return true}catch{error('Stockage local plein. Réduis les historiques.')}
 }
 function btn(parent,title,fn,cls=''){
  const e=el('button',parent,title);e.className=cls;e.onclick=fn;return e
@@ -142,6 +142,7 @@ function observe(s,text){
  if(context)s.context=context[0]
  const sid=plain.match(/(?:codex resume|claude --resume)\s+([0-9a-f-]{36})/i)
  if(sid&&s.record){s.record.session=s.session=sid[1];persist()}
+ if(s.resumed&&/No conversation found/.test(plain)){s.resumed=false;error('Claude ne retrouve pas cette conversation dans ce dossier. Choisis « Reprise courte » pour continuer avec la mémoire du projet.')}
  if(/do you want to (?:allow|proceed)|would you like to (?:run|make|allow)|yes,? and don.t ask|autoriser cette|allow once|approve this|waiting for approval/i.test(plain))setState(s,'ask')
  else if(/esc to interrupt|esc to cancel|working…|thinking…/i.test(plain))setState(s,'busy')
  else if(s.state==='busy'&&/worked for \d|baked for \d|cooked for \d|crunched for \d|✻ .* for \d/i.test(plain))setState(s,'done')
@@ -356,7 +357,7 @@ function extraMessage(m,s){
   break
  case 'latest':send('launchFile',{value:m.value});break
  case 'backup':
-  if(test){send('result',{value:m.count>0?'OK interface, mémoire, division, reprise, copie':'Erreur copie'});break}
+  if(test){if(m.count>0)exerciseMove();else send('result',{value:'Erreur copie'});break}
   if(panel.open)el('p',body,'Copie terminée · '+m.count+' fichiers · '+m.value)
   else send('notify',{value:'Copie terminée · '+m.count+' fichiers'})
   break
@@ -501,4 +502,16 @@ function exerciseUI(){
  $('split').click()
  if(splitPair.length!==2||sessions.get(1).box.hidden||sessions.get(2).box.hidden)throw Error('Division')
  if(sessions.get(1).draft!=='texte')throw Error('Brouillon perdu')
+}
+// Last step of --test, messages only. Nothing is written to disk in this mode.
+function exerciseMove(){
+ for(const id of [...sessions.keys()])closeTab(id,true)
+ meta(p).links=[{name:'Dedans',path:p.path+'\\Rapports'},{name:'Voisin',path:p.path+' 3\\a.md'}]
+ window.moving=p.path
+ edit(p);$('work').value+=' 2';$('save').click()
+}
+function checkMove(m){
+ const d=meta(p),from=window.moving
+ window.moving=''
+ return p.path===from+' 2'&&p.copies===from&&m.files[0]?.Name==='moved.md'&&d.memo==='UNIQUE'&&d.links[0].path===p.path+'\\Rapports'&&d.links[1].path===from+' 3\\a.md'&&!store.projects[from]?'OK interface, mémoire, division, reprise, copie, emplacement':'Erreur emplacement'
 }

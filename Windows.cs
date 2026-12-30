@@ -30,9 +30,13 @@ static class ExplorerPicker {
    dlg.SetOptions(flags|0x20u|0x40u|0x800u|0x8u);
    dlg.SetTitle(title);dlg.SetOkButtonLabel("Sélectionner ce dossier");
    path=Environment.ExpandEnvironmentVariables((path??"").Trim().Trim('"'));
+   // Open where the folder really is, or in the nearest parent that still exists.
+   while(path.IndexOf('\\')>0&&Relocation.Real(path+"\\")==null)path=path.Substring(0,path.LastIndexOf('\\'));
+   if(path.EndsWith(":"))path+="\\";
    if(Directory.Exists(path)){
+    path=Path.GetFullPath(path);
     var iid=typeof(Item).GUID;
-    Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName(Path.GetFullPath(path),IntPtr.Zero,ref iid,out initial));
+    Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName(Relocation.Real(path)??path,IntPtr.Zero,ref iid,out initial));
     dlg.SetFolder(initial);
    }
    if(check){dlg.GetOptions(out flags);if((flags&0x60)!=0x60)throw new Exception("Options");dlg.GetFolder(out chosen);}
@@ -42,7 +46,7 @@ static class ExplorerPicker {
     Marshal.ThrowExceptionForHR(hr);
     dlg.GetResult(out chosen);
    }
-   string result;chosen.GetDisplayName(0x80058000,out result);return result;
+   string result;chosen.GetDisplayName(0x80058000,out result);return Relocation.Real(result)??result;
   }finally{
    if(chosen!=null)Marshal.ReleaseComObject(chosen);
    if(initial!=null)Marshal.ReleaseComObject(initial);

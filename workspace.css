@@ -18,5 +18,5 @@ textarea{display:block;width:100%;resize:vertical;font:14px/1.5 "Segoe UI";color
 #screen section.left{right:50%;border-right:1px solid var(--line)}#screen section.right{left:51%}
 #screen section.focused{border-top:2px solid #c78663}
 #screen section{min-width:0;overflow:hidden}#screen.drop{outline:2px dashed var(--accent);outline-offset:-6px}
-#toast{z-index:10}#brief{white-space:normal}#body h3{margin:18px 0 7px}
+#modal .row button{flex:none}#workhint{margin:7px 0 0}#toast{z-index:10}#toast.ok{background:#24443a}#brief{white-space:normal}#body h3{margin:18px 0 7px}
 @media(max-height:700px){aside{gap:6px;padding:10px}#reports{min-height:110px}#files{min-height:65px}header{font-size:16px}button,select{padding:7px}}

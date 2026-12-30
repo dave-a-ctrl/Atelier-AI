@@ -47,7 +47,7 @@ FIN-ATELIER
 
 Le détail du rapport vient ensuite. L’analyse se limite aux 64 000 premiers caractères des fichiers de 2 Mo maximum. Les anciens Markdown sont traités au mieux à partir de leurs titres, des chemins entre accents graves et de la fiche séparée par une ligne de trois tirets. Un texte libre sans structure peut nécessiter une saisie manuelle. Relire l’aperçu avant de relancer un client.
 
-**Rendus** propose jusqu’à huit dossiers détectés, en commençant par le premier indiqué. Un dossier choisi manuellement reste prioritaire. **Raccourcis** affiche jusqu’à seize accès détectés en plus des rendus. **Conserver** épingle un accès dans la liste manuelle. Seuls les dossiers et formats de fichier reconnus et existants sur les lecteurs locaux fixes sont retenus, y compris les chemins absolus extérieurs au projet. Les commandes, partages réseau et points de jonction sont ignorés. Aucun fichier de travail n’est déplacé ou généré par cet import. Les images sont lues pour créer les miniatures à l’ouverture de la galerie.
+**Rendus** propose jusqu’à huit dossiers détectés, en commençant par le premier indiqué. Un dossier choisi manuellement reste prioritaire. **Raccourcis** affiche jusqu’à seize accès détectés en plus des rendus. **Conserver** épingle un accès dans la liste manuelle. Seuls les dossiers et formats de fichier reconnus et existants sur les lecteurs locaux fixes sont retenus, y compris les chemins absolus extérieurs au projet. Les commandes et partages réseau sont ignorés. Un chemin qui passe par une jonction est remplacé par son emplacement réel. Aucun fichier de travail n’est déplacé ou généré par cet import. Les images sont lues pour créer les miniatures à l’ouverture de la galerie.
 
 ## Utilisation quotidienne
 
@@ -64,9 +64,18 @@ Le détail du rapport vient ensuite. L’analyse se limite aux 64 000 premiers c
 
 Les états et notifications reposent sur des motifs de texte et un délai de silence de 12 secondes. Ils peuvent être inexacts. Vérifier le terminal avant de fermer un onglet. La jauge de contexte apparaît uniquement si le client affiche un pourcentage reconnu. Les notifications, historiques des captures et brouillons insérés, et la proposition de retrouver les onglets précédents se règlent dans **Options**. Les anciens onglets sont proposés au démarrage sans lancer de requête à votre place.
 
+## Déplacer un projet
+
+1. Fermer les onglets du projet, puis déplacer son dossier avec l’Explorateur Windows. Atelier AI ne déplace aucun fichier.
+2. Sélectionner le projet, puis **Modifier le projet** et **Changer l’emplacement**. Indiquer le nouveau dossier, vérifier les chemins affichés et confirmer.
+
+La mémoire, les sessions, les raccourcis et les copies locales restent liés au projet. Le dossier des rapports suit s’il a bougé avec lui, sinon il faut le choisir. Ne pas retirer le projet de la liste pour l’ajouter de nouveau : sa mémoire resterait liée à l’ancien chemin.
+
+Claude Code et Codex rangent leurs conversations par dossier de travail. Après un déplacement, une ancienne conversation peut être introuvable. Utiliser alors **Reprise courte**.
+
 ## Fichiers et confidentialité
 
-- Les réglages, historiques et copies locales résident dans `%LOCALAPPDATA%\AtelierAI` (dossiers Data et Web). Conserver le même chemin d’installation pour les mises à jour. Retirer un projet de la liste conserve ses fichiers et ses données locales.
+- Les réglages, historiques et copies locales résident dans `%LOCALAPPDATA%\AtelierAI` (dossiers Data et Web). Ils ne dépendent pas du dossier d’installation : l’application peut être déplacée. Une seule fenêtre Atelier AI à la fois, car deux programmes ouverts écraseraient leurs mémoires. L’application refuse donc de s’ouvrir deux fois, mais les versions antérieures à 0.3.0 ne font pas cette vérification. Retirer un projet de la liste conserve ses fichiers et ses données locales.
 - Le texte de la fiche, les messages et les fichiers que le client lit peuvent être transmis au fournisseur choisi. Les clients conservent leurs propres réglages et autorisations. Éviter les secrets dans les fiches, consignes, rapports et prompts. Aucun compte GitHub n’est requis pour utiliser Atelier.
 - L’historique des images collées et celui des messages insérés via **Rédiger** sont désactivés par défaut. Une fois activés, ils conservent jusqu’à 12 captures et 50 messages par projet. Les captures sont des PNG dans Data\Copies. Désactiver l’option arrête les futures copies.
 - **Activité** garde jusqu’à 150 événements par session sur les 32 derniers lancements du projet. La surveillance inclut les changements d’autres logiciels et peut manquer des événements. Elle ne contient pas de différences ligne par ligne.

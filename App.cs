@@ -8,10 +8,19 @@ using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-class Project {public string path,name,folder;}
+[assembly: System.Reflection.AssemblyTitle("Atelier AI")]
+[assembly: System.Reflection.AssemblyProduct("Atelier AI")]
+[assembly: System.Reflection.AssemblyVersion(App.Release)]
+[assembly: System.Reflection.AssemblyFileVersion(App.Release)]
+
+// copies is the path that first named the folder of local copies.
+class Project {public string path,name,folder,copies;public List<Move> moves;}
+// files lists the paths remembered by the project, now gives their new place.
+class Move {public string id,from,to;public string[] files,now;}
 #pragma warning disable 0649
-class Msg {public string op,path,name,folder,value,agent,session,brief,excludes; public bool retain; public int id,x,y; public string[] files;}
+class Msg {public string op,path,name,folder,value,agent,session,brief,excludes,report; public bool retain,sure; public int id,x,y; public string[] files;}
 partial class App:Form {
+ public const string Release="0.3.0";
  WebView2 web=new WebView2{Dock=DockStyle.Fill};
  JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=16000000};
  Dictionary<int,Pty> terms=new Dictionary<int,Pty>();
@@ -25,13 +34,19 @@ partial class App:Form {
  Timer watch=new Timer{Interval=1000};
  bool codexTest=Environment.GetCommandLineArgs().Contains("--test-codex");
  bool demo=Environment.GetCommandLineArgs().Contains("--test-fin");
- [STAThread] static void Main(string[] args){Application.EnableVisualStyles();Application.Run(new App(args.Contains("--test")));}
+ [STAThread] static void Main(string[] args){
+ Application.EnableVisualStyles();
+ // Two copies would overwrite each other's memory, even under another file name. This box itself is not a copy. Tests use their own profile.
+ const string Twice="Atelier AI est déjà ouvert";
+ if(!args.Any(a=>a.StartsWith("--test"))&&System.Diagnostics.Process.GetProcesses().Count(v=>v.ProcessName.StartsWith("AtelierAI",StringComparison.OrdinalIgnoreCase)&&v.MainWindowTitle!=Twice)>1){
+ MessageBox.Show("Sa fenêtre est dans la barre des tâches, ou cachée près de l’horloge : clique sur la flèche, puis double-clique sur son icône.\n\nPour passer à une autre version, ferme d’abord celle qui est ouverte.",Twice);return;}
+ Application.Run(new App(args.Contains("--test")));}
  App(bool testing){
  test=testing||demo||codexTest;
  dataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtelierAI",test?"Tests":"Data");
  Directory.CreateDirectory(dataRoot);settings=Path.Combine(dataRoot,"projets.json");
  watch.Tick+=(s,e)=>CheckReports();
- Text="Atelier AI";Width=1300;Height=840;MinimumSize=new System.Drawing.Size(940,620);
+ Text="Atelier AI "+Release;Width=1300;Height=840;MinimumSize=new System.Drawing.Size(940,620);
  Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  StartPosition=FormStartPosition.CenterScreen;BackColor=System.Drawing.Color.FromArgb(21,23,28);Controls.Add(web);
  SetupWorkspace();
@@ -42,9 +57,13 @@ partial class App:Form {
  if(test){
  var dir=Directory.CreateDirectory(Path.Combine(dataRoot,"Test session "+Guid.NewGuid().ToString("N")));
  string reports="";
- if(!demo){reports=dir.CreateSubdirectory("Rapports").FullName;File.WriteAllText(Path.Combine(reports,"sample.md"),"Reprise");}
+ if(!demo){reports=dir.CreateSubdirectory("Rapports").FullName;File.WriteAllText(Path.Combine(reports,"sample.md"),"Reprise");File.WriteAllText(Path.Combine(Directory.CreateDirectory(dir.FullName+" 2\\Rapports").FullName,"moved.md"),"Suite");}
  projects.Add(new Project{name="Projet : été / 01",path=dir.FullName,folder=reports});
- }else if(File.Exists(settings))projects=json.Deserialize<List<Project>>(File.ReadAllText(settings));
+ }else if(File.Exists(settings)){
+ try{projects=json.Deserialize<List<Project>>(File.ReadAllText(settings));}catch(ArgumentException){projects=null;}
+ // Damaged or empty, after a power cut for example: the previous list is beside it.
+ if(projects==null)projects=json.Deserialize<List<Project>>(File.ReadAllText(settings+".bak"));
+ }
  foreach(var project in projects)if(String.IsNullOrEmpty(project.folder)&&Directory.Exists(Path.Combine(project.path,"Rapports")))project.folder=Path.Combine(project.path,"Rapports");
  if(test){var limit=new Timer{Interval=14000};limit.Tick+=(a,b)=>{limit.Stop();Finish("Timeout");};limit.Start();}
  var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtelierAI",test?"TestWeb":"Web"));
@@ -74,16 +93,16 @@ partial class App:Form {
  void Post(object msg){web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));}
  void Error(string msg){if(test)Finish(msg);else Post(new{op="error",value=msg});}
  void Ui(Action fn){try{if(!IsDisposed&&IsHandleCreated)BeginInvoke(fn);}catch(InvalidOperationException){}}
- void Save(){if(test)return;var tmp=settings+".tmp";File.WriteAllText(tmp,json.Serialize(projects));if(File.Exists(settings))File.Replace(tmp,settings,null);else File.Move(tmp,settings);}
+ void Save(){if(test)return;var tmp=settings+".tmp";File.WriteAllText(tmp,json.Serialize(projects));if(File.Exists(settings))File.Replace(tmp,settings,settings+".bak");else File.Move(tmp,settings);}
  void ListProjects(){Post(new{op="projects",projects,test,demo,codexTest});}
  void RequestReport(int id){
  Pty t;string path;
  var exe=demo?"Probe.exe":agents.ContainsKey(id)&&agents[id]=="codex"?"codex.exe":"claude.exe";
  if(!paths.TryGetValue(id,out path)||!terms.TryGetValue(id,out t)||!t.Running(exe))throw new Exception("Le client doit être ouvert dans cet onglet.");
  var p=projects.Find(v=>v.path==path);
- if(p==null)throw new Exception("Ce projet a été retiré ou déplacé. Ajoute-le de nouveau avant de terminer.");
+ if(p==null)throw new Exception("Ce projet n’est plus dans la liste. Ajoute-le de nouveau avant de terminer.");
  if(waiting.ContainsKey(id))return;
- var folder=String.IsNullOrEmpty(p.folder)?Path.Combine(Dir(path),"Rapports"):Dir(p.folder);
+ var folder=String.IsNullOrEmpty(p.folder)?Path.Combine(Work(p),"Rapports"):Dir(p.folder);
  var name=String.Concat(p.name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'-':c)).Trim();
  if(name.Length>70)name=name.Substring(0,70);
  var file=Path.Combine(folder,DateTime.Now.ToString("yyyy-MM-dd_HHmmss_fff_")+name+".md");
@@ -116,14 +135,25 @@ partial class App:Form {
  }
  if(waiting.Count==0)watch.Stop();
  }
- static string Dir(string p){
+ static string Dir(string p,string error="Choisis un dossier accessible sur un lecteur Windows."){
  p=Path.GetFullPath((p??"").Trim().Trim('"'));
- if(p.StartsWith(@"\\")||!Directory.Exists(p))throw new Exception("Choisis un dossier accessible sur un lecteur Windows.");
+ // A junction whose target is gone still "exists".
+ if(p.StartsWith(@"\\")||!Directory.Exists(p)||Relocation.Real(p)==null)throw new Exception(error);
  return new DirectoryInfo(p).FullName;
+ }
+ static string Work(Project p){return Dir(p.path,"Dossier de « "+p.name+" » introuvable. S’il a été déplacé, ouvre « Modifier le projet », puis « Changer l’emplacement ».");}
+ static string[] Places(Project p){return p.moves==null?new string[0]:p.moves.Select(v=>v.from).ToArray();}
+ // The path as it was before the previous moves: a folder chosen by mistake may hold a file of the same name.
+ static string First(List<Move> moves,string f){foreach(var v in Enumerable.Reverse(moves)){int i=Array.IndexOf(v.now,f);if(i>=0)f=v.files[i];}return f;}
+ // Same content as reportId() in memory.js.
+ static string Stamp(FileInfo f){return f.Name+"|"+f.LastWriteTimeUtc.Ticks+"|"+f.Length;}
+ // Without a known report, only a folder that holds none can belong to the project.
+ static bool Known(string folder,string report){
+ return Directory.Exists(folder)&&(String.IsNullOrEmpty(report)?Reports(folder).Length==0:Reports(folder).Any(f=>Stamp(f)==report));
  }
  static FileInfo[] Reports(string folder){
  if(String.IsNullOrEmpty(folder))return new FileInfo[0];
- return new DirectoryInfo(Dir(folder)).EnumerateFiles().Where(f=>new[]{".md",".txt",".markdown"}.Contains(f.Extension.ToLowerInvariant())&&(f.Attributes&(FileAttributes.Hidden|FileAttributes.ReparsePoint))==0).OrderByDescending(f=>f.LastWriteTimeUtc).Take(100).ToArray();
+ return new DirectoryInfo(Dir(folder,"Dossier des rapports introuvable. Vérifie-le dans « Modifier le projet ».")).EnumerateFiles().Where(f=>new[]{".md",".txt",".markdown"}.Contains(f.Extension.ToLowerInvariant())&&(f.Attributes&(FileAttributes.Hidden|FileAttributes.ReparsePoint))==0).OrderByDescending(f=>f.LastWriteTimeUtc).Take(100).ToArray();
  }
  static string Launch(string mode,string[] files,Msg m){
  bool codex=m.agent=="codex";
@@ -190,19 +220,57 @@ partial class App:Form {
  if(m.op=="browse"){
  BeginInvoke(new Action(delegate{
  try{
- var folder=ExplorerPicker.Pick(Handle,m.path,m.value=="work"?"Choisir le dossier de travail":"Choisir le dossier des rapports");
+ var folder=ExplorerPicker.Pick(Handle,m.path,m.value=="work"?"Choisir le dossier de travail":m.value=="folder"?"Choisir le dossier des rapports":"Choisir un dossier");
  if(folder!=null)Post(new{op="picked",m.value,path=folder});
  }catch(Exception ex){Error(ex.Message);}
  }));return;}
  var p=projects.Find(v=>String.Equals(v.path,m.path,StringComparison.OrdinalIgnoreCase));
  if(m.op=="remove"){projects.Remove(p);Save();ListProjects();return;}
  if(m.op=="save"){
- string path=Dir(m.path);
- string folder=String.IsNullOrWhiteSpace(m.folder)?"":Dir(m.folder);
- if(folder=="")folder=new[]{"Rapports","Reports","Claude outputs"}.Select(v=>Path.Combine(path,v)).FirstOrDefault(Directory.Exists)??"";
- projects.RemoveAll(v=>String.Equals(v.path,path,StringComparison.OrdinalIgnoreCase)||v.path==m.value);
- projects.Insert(0,new Project{path=path,folder=folder,name=String.IsNullOrWhiteSpace(m.name)?new DirectoryInfo(path).Name:m.name.Trim()});
- Save();ListProjects();return;}
+ string path=Dir(m.path,"Dossier de travail introuvable. Choisis un dossier accessible sur un lecteur Windows."),folder=(m.folder??"").Trim();
+ var old=projects.Find(v=>v.path==m.value);
+ // Second answer from the same dialog: this project already has its new place.
+ if(old==null&&!String.IsNullOrEmpty(m.value))return;
+ // The path is the key of the memory: an untouched folder keeps its spelling, even behind a junction.
+ if(old==null||!Relocation.Same(old.path,path))path=Relocation.Real(path)??path;
+ bool move=old!=null&&!Relocation.Same(old.path,path);
+ if(old!=null&&!move)path=old.path;
+ else{
+  var other=projects.Find(v=>v!=old&&Relocation.Same(Relocation.Real(v.path)??v.path,path));
+  if(other!=null)throw new Exception(move?"Ce dossier est déjà celui du projet « "+other.name+" » ("+other.path+"). Rien n’a changé. Vérifie ton choix : le bon dossier est peut-être à l’intérieur. Si « "+other.name+" » a lui aussi été déplacé, corrige d’abord son emplacement. Si « "+other.name+" » est un doublon, c’est lui qu’il faut retirer, pas ce projet. Vérifie sa mémoire avant : elle ne serait plus affichée.":"Ce dossier est celui du projet « "+other.name+" », déjà dans la liste. Annule, puis sélectionne-le à gauche. S’il a été déplacé, utilise « Modifier le projet », puis « Changer l’emplacement ».");
+ }
+ var moves=old==null||old.moves==null?new List<Move>():old.moves;
+ // Every place where the project has been: a wrong folder chosen once can still be corrected.
+ var places=moves.Select(v=>v.from).Concat(new[]{m.value}).ToArray();
+ if(move){
+  if(paths.ContainsValue(old.path))throw new Exception("Ferme d’abord les onglets de ce projet, même terminés.");
+  if(!Directory.EnumerateFileSystemEntries(path).Any())throw new Exception("Ce dossier est vide. Déplace d’abord ton projet avec l’Explorateur Windows, puis indique ici son nouvel emplacement.");
+  // An untouched reports folder follows a junction, or when the last imported report is there.
+  if(folder!=""&&folder==old.folder){
+   string next=Relocation.Follow(places,path,folder);
+   if(String.IsNullOrEmpty(m.report)&&Directory.Exists(folder))m.report=Reports(folder).Select(Stamp).FirstOrDefault();
+   if(test||next==Relocation.Real(folder)||Known(next,m.report))folder=next;
+  }
+ }
+ bool chosen=folder!="";
+ folder=folder!=""?Dir(folder,"Dossier des rapports introuvable. Vérifie le dossier de travail, puis choisis celui des rapports avec « Parcourir »."):new[]{"Rapports","Reports","Claude outputs"}.Select(v=>Path.Combine(path,v)).FirstOrDefault(Directory.Exists)??"";
+ // Reports found here by themselves may be those of another project: they would replace the memory.
+ if(move&&!test&&!chosen&&folder!=""&&!Known(folder,m.report))throw new Exception("Un dossier de rapports existe déjà ici : "+folder+". S’il est bien à ce projet, choisis-le avec « Parcourir ». Sinon, vérifie le dossier de travail.");
+ var files=m.files??new string[0];
+ var now=move?files.Select(f=>{string first=First(moves,f),to=Relocation.Follow(places,path,first);return to!=first?to:Relocation.Follow(places,path,f);}).ToArray():null;
+ if(move&&!test&&!m.sure){Post(new{op="confirmMove",path,value="Le dossier du projet « "+old.name+" » a changé de place ?\n\nAvant : "+old.path+"\nMaintenant : "+path+"\nRapports : "+(folder==""?"aucun dossier":folder)+(Relocation.Inside(folder,old.path)&&!Relocation.Inside(path,old.path)?"\nIls sont encore dans l’ancien dossier : copie-les avant de le supprimer.":"")+(files.Length>0?"\nRaccourcis et rendus trouvés : "+now.Count(f=>Relocation.Real(f)!=null)+" sur "+files.Length:"")+"\n\nOK : sa mémoire et ses raccourcis suivent. Atelier AI ne déplace aucun fichier.\nAnnuler : rien ne change. Pour un autre projet, utilise « Ajouter »."});return;}
+ var q=new Project{path=path,folder=folder,name=String.IsNullOrWhiteSpace(m.name)?new DirectoryInfo(path).Name:m.name.Trim(),copies=old!=null?old.copies:projects.Any(v=>v.copies!=null&&Relocation.Same(v.copies,path))?path+"|"+DateTime.UtcNow.Ticks:null,moves=moves};
+ // The memory of a removed project may be filed under another spelling, or a junction that leads here.
+ string known=old!=null||files.Contains(path)?null:files.FirstOrDefault(k=>Relocation.Same(Relocation.Real(k)??k,path));
+ if(known!=null){q.copies=known;q.moves.Add(new Move{id=DateTime.UtcNow.ToString("o"),from=known,to=path,files=new string[0],now=new string[0]});}
+ if(move){
+  q.copies=old.copies??old.path;
+  q.moves=moves.Concat(new[]{new Move{id=DateTime.UtcNow.ToString("o"),from=old.path,to=path,files=files,now=now}}).ToList();
+ }
+ var before=projects;
+ projects=projects.Where(v=>v!=old).ToList();projects.Insert(0,q);
+ try{Save();}catch{projects=before;throw;}
+ ListProjects();return;}
  if(p==null){if(m.op=="start")throw new Exception("Projet introuvable.");return;}
  if(m.op=="files"){
   if(String.IsNullOrEmpty(p.folder)&&Directory.Exists(Path.Combine(p.path,"Rapports"))){
@@ -214,7 +282,7 @@ partial class App:Form {
   Handoff handoff=null;string issue=null;
   if(list.Length>0){
    try{
-    handoff=Handoff.Read(p.path,list[0].FullName);
+    handoff=Handoff.Read(p.path,list[0].FullName,Places(p));
     if(handoff==null)issue="Rapport illisible ou supérieur à 2 Mo.";
    }catch(IOException){issue="Rapport en cours d’écriture. Actualise dans quelques instants.";}
    catch(UnauthorizedAccessException){issue="Accès au rapport refusé.";}
@@ -223,6 +291,7 @@ partial class App:Form {
   return;
  }
  if(m.op!="start")return;
+ string work=Work(p);
  var selected=m.value=="reports"?Reports(p.folder).Where(f=>m.files.Contains(f.Name)).Take(10).Select(f=>f.FullName).ToArray():new string[0];
  if(m.value=="reports"&&selected.Length!=m.files.Length)throw new Exception("Actualise la liste et choisis jusqu’à 10 rapports.");
  if(test){m.session=null;if(codexTest)m.agent="codex";}
@@ -238,7 +307,7 @@ partial class App:Form {
  args=args.Substring(0,args.Length-1)+" && \"%ATELIER_CLI%\" --version\"";
  }
  try{
- terms[m.id]=new Pty(Dir(p.path),args,m.x,m.y,
+ terms[m.id]=new Pty(work,args,m.x,m.y,
  b=>Ui(()=>Post(new{op="data",m.id,b})),
  ()=>Ui(()=>{StopTrack(m.id);terms.Remove(m.id);Post(new{op="end",m.id});}));
  }finally{Environment.SetEnvironmentVariable("ATELIER_PROBE",null);Environment.SetEnvironmentVariable("ATELIER_REPRISE",null);Environment.SetEnvironmentVariable("ATELIER_CLI",null);}
