@@ -95,7 +95,7 @@ $('reveal').onclick=()=>{
 }
 function activate(id){
  if(sessions.has(current))sessions.get(current).draft=$('draft').value
- current=id
+ current=id;seen(id)
  $('draft').value=sessions.get(id)?.draft||''
  $('writer').hidden=!id||!prefs.writer
  $('searchbar').hidden=true
@@ -109,7 +109,7 @@ function activate(id){
 function closeTab(id,force){
  let s=sessions.get(id)
  if(!force&&!test&&!s.ended){closingRequest([id],false);return}
- send('close',{id});s.term.dispose();s.box.remove();s.tab.remove();sessions.delete(id);rememberTabs();layoutTabs()
+ send('close',{id});s.term.dispose();s.box.remove();s.tab.remove();seen(id);sessions.delete(id);rememberTabs();layoutTabs()
  if(current===id)activate([...sessions.keys()].pop()||0)
 }
 function start(value,resumeId=null){
@@ -129,7 +129,7 @@ function start(value,resumeId=null){
  let fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(box)
  installPaths(term,id,send)
  term.onSelectionChange(showSelection)
- sessions.set(id,{id,term,fit,box,tab,label,path,name:p.name,agent,session,resumed:['resume','continue'].includes(value),pending:true,state:'idle',changes:[],since:Date.now(),decoder:new TextDecoder()})
+ sessions.set(id,{id,term,fit,box,tab,label,path,name:p.name,agent,session,resumed:['resume','continue'].includes(value),back:['resume','continue','history'].includes(value),pending:true,state:'idle',changes:[],since:Date.now(),decoder:new TextDecoder()})
  installTab(sessions.get(id));activate(id)
  term.onData(value=>{if(value==='\r')markBusy(sessions.get(id));send('input',{id,value})})
  term.onResize(({cols:x,rows:y})=>send('size',{id,x,y}))
@@ -180,7 +180,8 @@ chrome.webview.addEventListener("message",({data:m})=>{
  m.files.forEach(({Name,date},i)=>{
  let l=el('label',$('files'));l.className='file';l.title=Name
  let c=el('input',l);c.type='checkbox';c.checked=i<1;c.value=Name;c.onchange=update
- let span=el('span',l);el('div',span,Name.replace(/^\d{4}-\d\d-\d\d_\d{4}_/,'').replaceAll('_',' ')).className='cut';el('small',span,date)
+ let span=el('span',l);span.className='stretch';el('div',span,Name.replace(/^\d{4}-\d\d-\d\d_\d{4}_/,'').replaceAll('_',' ')).className='cut';el('small',span,date)
+ btn(l,'Lire',e=>{e.preventDefault();openPage('Mémoire',project);preview(project,Name)},'plain coral').title='Lire ce rapport sans démarrer de session'
  })
  update()
  if(window.demo&&m.files.length)send('result',{value:!closing&&sessions.size===0&&checked().some(f=>f.includes('Projet - été - 01.md'))&&summary(project).includes('Test permanent')&&summary(project).includes('Test immédiat')&&!summary(project).includes('Détail privé')&&meta(project).autoRenders?.length===1&&meta(project).autoLinks?.length===1?'OK rapport automatique, fermeture, mémoire et accès':'Erreur de sélection'})
@@ -203,7 +204,7 @@ chrome.webview.addEventListener("message",({data:m})=>{
  else if(m.value==='work')error('Ce projet est déjà relié à ce dossier. S’il a été déplacé ou copié, choisis son nouvel emplacement.')
  break
  }
- case 'started':if(s){s.pending=false;registerSession(s)}showFinish();break
+ case 'started':if(s){s.pending=false;s.key=m.key||'';registerSession(s)}showFinish();break
  case 'waiting':if(s){s.target=m.file;showFinish()}break
  case 'failed':
  closing=null

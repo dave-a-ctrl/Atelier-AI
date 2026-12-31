@@ -43,7 +43,7 @@ public static class Occupants {
 partial class App {
  class Follow {
   public string[] roots;public string agent,session;public DateTime start;public Transcript log;
-  public bool reading; public int attempts;
+  public bool reading; public int attempts,wait,hold;
  }
  readonly Dictionary<int,Follow> live=new Dictionary<int,Follow>();
  readonly Timer telemetry=new Timer{Interval=1400};
@@ -65,13 +65,18 @@ partial class App {
     if(f.attempts++>10&&f.attempts%4!=0)return;
     var known=live.Values.Where(v=>v!=f&&v.log!=null).Select(x=>x.log.session).ToArray();
     var candidates=await Task.Run(()=>Transcript.Find(f.agent,f.roots,String.IsNullOrEmpty(f.session)?f.start:DateTime.MinValue,f.session,false)
-       .Where(v=>!known.Contains(v.session)).Take(2).ToArray());
+       .Where(v=>!known.Contains(v.session)&&(v.parent==""||v.session==f.session)).Take(2).ToArray());
     if(!live.ContainsKey(id)||candidates.Length!=1||live.Values.Any(v=>v!=f&&v.log!=null&&v.log.session==candidates[0].session))return;
-    f.log=candidates[0];
+    f.log=candidates[0];f.log.since=f.start;
    }
-   if(await Task.Run(()=>f.log.Tail())&&live.ContainsKey(id)&&!IsDisposed){
-    Post(new{op="usage",id,stats=f.log.Stats()});
-   }
+   bool more=false;int wait=0;
+   await Task.Run(()=>{more=f.log.Tail();wait=f.log.Busy(DateTime.UtcNow);});
+   if(!live.ContainsKey(id)||IsDisposed||!more&&wait==f.wait)return;
+   bool over=f.log.state=="done"&&wait==0;
+   // Codex may wake its supervisor just after the last helper.
+   if(f.agent=="codex"&&f.wait>0&&over&&f.hold++<2)return;
+   f.hold=0;f.wait=wait;
+   Post(new{op="usage",id,stats=f.log.Stats(),wait,replies=f.log.replies,answer=over?f.log.answer:""});
   }catch(Exception e){
    if(!IsDisposed&&live.ContainsKey(id))Post(new{op="monitorIssue",id,value=e.Message});
   }finally{f.reading=false;}
@@ -156,10 +161,49 @@ partial class App {
   }catch(Exception e){if(!IsDisposed){Post(new{op="copyCancelled",project.path});Error(e.Message);}}
   finally{copying=false;lockedProject=null;}
  }
+ string UpdateNote{get{return Path.Combine(dataRoot,"mise-a-jour.txt");}}
+ Updater.Found offer;string prepared;
+ async void LookForUpdate(){
+  try{
+   offer=null;var found=await Task.Run(()=>Updater.Find(home,Release));offer=found;
+   if(!IsDisposed)Post(new{op="update",found.state,found.version,found.date,found.reason,online=found.url!="",release=Release});
+  }catch(Exception e){if(!IsDisposed)Post(new{op="update",state="unknown",reason=e.Message,release=Release});}
+ }
+ // Downloaded and checked before any tab is closed.
+ async void PrepareUpdate(){
+  try{
+   prepared=null;var found=offer;
+   if(found==null||found.state!="new")throw new Exception("Relance la recherche.");
+   var others=Updater.Strangers(home);
+   if(others.Length>0)throw new Exception("Le dossier d’Atelier AI contient aussi : "+String.Join(", ",others.Take(5))+(others.Length>5?"…":"")+". Garde l’application seule dans son dossier ("+home+"), puis recommence.");
+   string ready=await Task.Run(()=>found.url==""?found.source:Updater.Download(found,Path.Combine(dataRoot,"Mise-a-jour")));
+   prepared=ready;if(!IsDisposed)Post(new{op="updateReady"});
+  }catch(Exception e){if(!IsDisposed)Post(new{op="update",state="unknown",reason=e.Message,release=Release});}
+ }
+ // Result left by install.ps1 before it opened this window. Shown once.
+ void TellUpdate(){
+  if(test||!File.Exists(UpdateNote))return;
+  try{
+   var said=File.ReadAllText(UpdateNote).Split(new[]{'\n'},2);File.Delete(UpdateNote);
+   Post(new{op="updated",ok=said[0]=="OK",value=said.Length>1?said[1]:"",release=Release});
+  }catch(IOException){}catch(UnauthorizedAccessException){}
+ }
  bool Studio(Msg m){
   if(m.op=="exitNow"){
    if(!copying){approvedClose=true;BeginInvoke(new Action(Close));}
    else Error("Attends la fin de la copie.");return true;
+  }
+  if(m.op=="updateCheck"){
+   LookForUpdate();return true;
+  }
+  if(m.op=="updateGet"){
+   PrepareUpdate();return true;
+  }
+  if(m.op=="updateNow"){
+   if(copying)throw new Exception("Attends la fin de la copie.");
+   if(test||prepared==null||!Directory.Exists(prepared))throw new Exception("Aucune mise à jour à installer.");
+   Updater.Start(home,UpdateNote,prepared);
+   approvedClose=true;BeginInvoke(new Action(Close));return true;
   }
   if(m.op=="repository"){
    Process.Start(new ProcessStartInfo("https://github.com/dave-a-ctrl/Atelier-AI"){UseShellExecute=true});return true;

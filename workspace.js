@@ -36,6 +36,7 @@ function receiveReports(q,m){
  syncRequests.delete(q.path)
  latest.set(q.path,m.handoff)
  q.folder=m.folder
+ d.ops=m.ops||''
  d.reports=m.files
  d.issue=m.issue||m.handoff?.warning||''
  const updated=importHandoff(d,m.handoff,force)
@@ -84,9 +85,10 @@ function displayProject(){
  for(const name of ['Tableau de bord','Mémoire','Historique','Sauvegardes'])btn(cards,name,()=>openPage(name))
  if(restoreList.length)btn(cards,'Projets précédents ('+restoreList.length+')',()=>openPage('Retour'))
 }
+const tabRecord=s=>({path:s.path,agent:s.agent,title:s.label.textContent,session:s.session,active:s.id===current})
 function rememberTabs(){
  if(test||!restored)return
- store.tabs=[...sessions.values()].filter(s=>!s.ended).map(s=>({path:s.path,agent:s.agent,title:s.label.textContent,session:s.session}))
+ store.tabs=[...sessions.values()].filter(s=>!s.ended).map(tabRecord)
  persist()
 }
 function restoreWorkspace(){
@@ -107,28 +109,59 @@ function layoutTabs(focus=true){
  }
 }
 function installTab(s){
+ s.badge=el('em',s.tab);s.tab.insertBefore(s.badge,s.tab.lastElementChild.previousElementSibling)
  s.box.addEventListener('mousedown',()=>{if(current!==s.id)activate(s.id)},true)
  s.tab.ondblclick=()=>{
   const title=prompt('Nom de cet onglet',s.label.textContent)?.trim()
   if(title){s.label.textContent=title;if(s.record)s.record.title=title;rememberTabs()}
  }
-
+ s.tab.onpointerdown=e=>{if(!e.button&&e.target.tagName!=='I')dragTab(s,e)}
+}
+// Pointer events: file drops on the window keep their own drag and drop.
+function dragTab(s,down){
+ const nav=$('tabs');let moved=false
+ const move=e=>{
+  if(!moved&&Math.abs(e.clientX-down.clientX)<7)return
+  if(!moved){moved=true;s.tab.classList.add('moving');try{nav.setPointerCapture(down.pointerId)}catch{}}
+  const edge=nav.getBoundingClientRect()
+  if(e.clientX>edge.right-30)nav.scrollLeft+=12
+  else if(e.clientX<edge.left+30)nav.scrollLeft-=12
+  const next=[...nav.children].find(t=>{const r=t.getBoundingClientRect();return t!==s.tab&&e.clientX<r.left+r.width/2})||null
+  if(next!==s.tab.nextElementSibling)nav.insertBefore(s.tab,next)
+ }
+ const end=()=>{
+  document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end)
+  if(!moved)return
+  s.tab.classList.remove('moving')
+  const order=[...nav.children],all=[...sessions.values()].sort((a,b)=>order.indexOf(a.tab)-order.indexOf(b.tab))
+  sessions.clear();for(const v of all)sessions.set(v.id,v)
+  rememberTabs()
+ }
+ document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)
 }
 function registerSession(s){
  const d=meta(s)
- s.record={session:s.session,title:s.label.textContent,date:new Date().toLocaleString('fr-FR'),agent:s.agent,changes:s.changes}
+ s.record={session:s.session,title:s.label.textContent,date:new Date().toLocaleString('fr-FR'),agent:s.agent,key:s.key,changes:s.changes}
  d.records.unshift(s.record);d.records.length=Math.min(32,d.records.length)
  setState(s,'idle');rememberTabs()
 }
-const states={interrupted:'Interrompu',idle:'Disponible',busy:'En cours',ask:'Validation requise',done:'Terminé',ended:'Fermé'}
-function setState(s,state){
+const states={interrupted:'Interrompu',idle:'Disponible',busy:'En cours',agents:'Sous-agents en cours',ask:'Validation requise',done:'Terminé',ended:'Fermé'}
+const running=state=>state==='busy'||state==='agents'
+function setState(s,state,answer=''){
  if(s.state!==state){
-  if(state==='busy')s.since=Date.now()
-  else if(s.state==='busy')s.duration=Date.now()-s.since
-  if(prefs.notify&&!test&&(state==='ask'||state==='done'))send('notify',{value:s.label.textContent+' · '+states[state]})
+  if(running(state)){if(!running(s.state))s.since=Date.now()}
+  else if(running(s.state))s.duration=Date.now()-s.since
+  // Reading the journal of a resumed conversation is not a new result.
+  if(!test&&(state==='ask'||state==='done')&&!(s.back&&s.state==='idle'))announce({id:s.id,kind:state,title:s.label.textContent+' · '+states[state],text:answer})
+  s.read=onScreen(s.id)||!!s.back&&s.state==='idle'
  }
- s.tab.dataset.state=s.state=state
- s.tab.title=states[state]+' · Double-clic pour renommer'
+ s.state=state;nameTab(s)
+}
+// A finished tab is blue until its result has been on screen, then green.
+function nameTab(s){
+ const ready=s.state==='done'&&s.read
+ s.tab.dataset.state=ready?'idle':s.state
+ s.tab.title=(s.unread?s.unread+(s.unread>1?' nouveaux messages':' nouveau message')+' · ':'')+states[ready?'idle':s.state]+(s.state==='agents'?' ('+s.wait+')':'')+' · Double-clic pour renommer, glisser pour déplacer'
 }
 function markBusy(s){
  if(!s||s.ended)return
@@ -145,13 +178,13 @@ function observe(s,text){
  if(s.resumed&&/No conversation found/.test(plain)){s.resumed=false;error('Claude ne retrouve pas cette conversation dans ce dossier. Choisis « Reprise courte » pour continuer avec la mémoire du projet.')}
  if(/do you want to (?:allow|proceed)|would you like to (?:run|make|allow)|yes,? and don.t ask|autoriser cette|allow once|approve this|waiting for approval/i.test(plain))setState(s,'ask')
  else if(!s.stats&&/esc to interrupt|esc to cancel|working…|thinking…/i.test(plain))setState(s,'busy')
- else if(!s.stats&&s.state==='busy'&&/worked for \d|baked for \d|cooked for \d|crunched for \d|✻ .* for \d/i.test(plain))setState(s,'done')
+ else if(!s.stats&&s.state==='busy'&&/worked for \d|baked for \d|cooked for \d|crunched for \d|✻ .* for \d/i.test(plain)){setState(s,'done');received(s,1)}
 }
 setInterval(()=>{
  for(const s of sessions.values()){
   if(s.id===current){
-   const seconds=Math.floor((s.state==='busy'?Date.now()-s.since:s.duration||0)/1000)
-   $('status').textContent=states[s.state]+' · '+Math.floor(seconds/60)+' min '+seconds%60+' s · '+(s.stats?.total?countFR(s.stats.total)+' tokens · ':'')+(s.context?s.context+' · ':'')+s.path
+   const seconds=Math.floor((running(s.state)?Date.now()-s.since:s.duration||0)/1000)
+   $('status').textContent=states[s.state]+(s.state==='agents'?' : '+s.wait:'')+' · '+Math.floor(seconds/60)+' min '+seconds%60+' s · '+(s.stats?.total?countFR(s.stats.total)+' tokens · ':'')+(s.context?s.context+' · ':'')+s.path
    $('status').title=(s.monitorIssue||usageText(s.stats))+' · '+s.path
    $('activity').textContent='Activité · '+s.changes.length
   }
@@ -162,14 +195,14 @@ function openPage(name,q=p,record=null,query='',offset=0){
  if(!panel.open)panel.showModal()
  body.replaceChildren();$('sections').replaceChildren()
  $('panelTitle').textContent=(q?q.name+'  /  ':'')+name
- if(q)for(const page of ['Tableau de bord','Mémoire','Sessions','Historique','Raccourcis','Rendus','Activité','Sauvegardes','Consommation','Prompts','Options'])btn($('sections'),page,()=>openPage(page,q),name===page?'active':'plain')
+ if(q)for(const page of ['Tableau de bord','Mémoire','Sessions','Historique','Raccourcis','Rendus','Activité','Sauvegardes','Consommation','Prompts','Options',...servicePages])btn($('sections'),page,()=>openPage(page,q),name===page?'active':'plain')
  const d=q?meta(q):null
  if(studioPage(name,q,d,record,query,offset))return
  if(name==='Options'){
   btn(body,'À propos · Atelier AI '+release,()=>openPage('À propos',q),'primary')
   toggle('Demander automatiquement le rapport à la fermeture des sessions disponibles',prefs,'autoReport')
   el('small',body,'Une requête peut consommer des tokens. Laisse la saisie du client vide avant de fermer.')
-  toggle('Notifications Windows de fin et de validation',prefs,'notify')
+  soundOptions()
   toggle('Proposer les onglets précédents au démarrage',prefs,'reopen')
   toggle('Garder les 12 dernières images collées par projet sur ce PC',prefs,'retain')
   toggle('Retenir les messages insérés via Rédiger (50 par projet)',prefs,'history')
@@ -182,7 +215,9 @@ function openPage(name,q=p,record=null,query='',offset=0){
   return
  }
  if(name==='Retour'){
-  el('p',body,'Choisis les sessions à reprendre. Chaque ouverture lance le client correspondant.')
+  const all=restoreList.filter(t=>projects.some(v=>v.path===t.path))
+  if(all.length)btn(body,all.length>1?'Reprendre les '+all.length+' onglets':'Reprendre l’onglet',()=>resumeAll(all),'primary')
+  el('p',body,'Tu peux aussi choisir une seule session. Chaque ouverture lance le client correspondant, sans envoyer de message.')
   for(const item of restoreList){
    const proj=projects.find(v=>v.path===item.path)
    if(proj)btn(body,item.title+' · '+item.path,()=>resume(proj,item),'file')
@@ -290,6 +325,18 @@ function resume(q,r){
  $('agent').value=r.agent
  start(r.session?'resume':'history',r.session)
 }
+// The tabs come back in their order, with their names, on the one that was open.
+function resumeAll(list){
+ let front=0
+ for(const item of list){
+  const before=serial;resume(projects.find(v=>v.path===item.path),item)
+  if(serial===before)continue
+  sessions.get(serial).label.textContent=item.title
+  if(item.active)front=serial
+ }
+ restoreList=[];displayProject()
+ if(front)activate(front);else rememberTabs()
+}
 function preview(q,file){previewWanted={path:q.path,file};send('preview',{path:q.path,value:file})}
 function pick(q,key,file){
  send(file?'pickFile':'browse',{path:q.path,value:key})
@@ -360,7 +407,7 @@ function extraMessage(m,s){
  case 'backup':
   if(test){if(m.count>0){window.probingHistory=true;openPage('Historique',p)}else send('result',{value:'Erreur copie'});break}
   if(panel.open)el('p',body,'Copie terminée · '+m.count+' fichiers · '+m.value)
-  else send('notify',{value:'Copie terminée · '+m.count+' fichiers'})
+  else announce({title:'Copie terminée · '+m.count+' fichiers'})
   break
  case 'picked':{
   if(['work','folder'].includes(m.value))return false
@@ -381,7 +428,7 @@ function extraMessage(m,s){
   const d=meta(q)
   if(previewWanted?.path===m.path&&previewWanted.file===m.value){
    previewWanted=null;body.replaceChildren();el('h3',body,m.value)
-   el('pre',body,m.text+(m.truncated?'\n… aperçu tronqué':''))
+   el('pre',body,m.text+(m.truncated?'\n… aperçu tronqué':'')).className='reading'
    btn(body,'Charger la fiche de cette archive',()=>{
     if(!confirm('Reprendre cette archive ? Les consignes personnelles, notes et raccourcis manuels seront conservés.'))return
     if(!m.handoff||!importHandoff(d,m.handoff,true)){error('Pas de fiche exploitable. Sélectionne le texte utile et colle-le dans la mémoire.');return}
@@ -454,7 +501,7 @@ $('fold').onclick=()=>{const a=document.querySelector('aside');a.hidden=!a.hidde
 $('split').onclick=()=>{
  if(!splitPair.length&&sessions.size<2)return error('Ouvre deux onglets avant de diviser la vue.')
  splitPair=splitPair.length?[]:[current,[...sessions.keys()].reverse().find(k=>k!==current)]
- layoutTabs()
+ layoutTabs();look()
 }
 $('full').onclick=()=>send('full')
 $('tray').onclick=()=>send('tray')
@@ -503,6 +550,43 @@ function exerciseUI(){
  $('split').click()
  if(splitPair.length!==2||sessions.get(1).box.hidden||sessions.get(2).box.hidden)throw Error('Division')
  if(sessions.get(1).draft!=='texte')throw Error('Brouillon perdu')
+ exerciseTabs()
+ openPage('À propos',p)
+ updateFound({state:'new',version:'9.9.9',release,date:'',path:''})
+ if(!$('updateState').textContent.includes('9.9.9')||!$('updateState').querySelector('button'))throw Error('Mise à jour')
+ updateFound({state:'unknown',reason:'Hors ligne',release});if(!$('updateState').textContent.includes('Hors ligne'))throw Error('Recherche impossible')
+ updateFound({state:'none',release});if($('updateState').querySelector('button'))throw Error('Déjà à jour')
+ const real=start,asked=[];start=(...a)=>asked.push(a.join())
+ store.resume=[{path:p.path,agent:'claude',title:'Un',session:'abc'},{path:p.path,agent:'codex',title:'Deux',session:''},{path:p.path,agent:'cmd',title:'Trois'},{path:'Z:\\absent',agent:'cmd',title:'Quatre'}]
+ updated({ok:true,release,value:''})
+ const again=[...body.querySelectorAll('button')].find(b=>b.textContent==='Reprendre les 3 onglets')
+ if(!again||!body.textContent.includes('Mise à jour installée'))throw Error('Reprise après mise à jour')
+ again.click();start=real
+ if(asked.join('|')!=='resume,abc|history,|cmd'||restoreList.length||store.resume)throw Error('Onglets repris '+asked.join('|'))
+ $('agent').value='claude'
+ panel.close()
+}
+function exerciseTabs(){
+ const order=()=>[...sessions.keys()].join()+[...$('tabs').children].map(t=>[...sessions.values()].find(s=>s.tab===t).id).join()
+ const drag=(id,x)=>{
+  const tab=sessions.get(id).tab,r=tab.getBoundingClientRect(),fire=(on,type,clientX)=>on.dispatchEvent(new PointerEvent(type,{clientX,bubbles:true,button:0}))
+  fire(tab,'pointerdown',r.left+20);fire(document,'pointermove',x);fire(document,'pointerup',x)
+ }
+ const first=sessions.get(1).tab.getBoundingClientRect(),last=sessions.get(2).tab.getBoundingClientRect()
+ drag(1,last.right-3);if(order()!=='2,12,1')throw Error('Onglet vers la droite '+order())
+ drag(1,first.left+3);if(order()!=='1,21,2')throw Error('Onglet vers la gauche '+order())
+ // Answers received while the tab is hidden are counted until it is opened.
+ $('split').click()
+ const one=sessions.get(1),say=(state,replies,wait=0)=>studioMessage({op:'usage',wait,replies,answer:'',stats:{state,session:one.session}},one)
+ const shows=(text,state)=>{if(one.badge.textContent!==text||one.tab.dataset.state!==state)throw Error('Pastille '+text+' '+state+' : '+one.badge.textContent+' '+one.tab.dataset.state)}
+ say('busy',0);shows('','busy');say('done',1,2);shows('1','agents');say('busy',1);say('done',3);shows('3','done')
+ activate(1);shows('','idle');activate(2);say('done',3);shows('','idle');say('busy',3);say('done',4);shows('1','done')
+ activate(1);activate(2);$('split').click()
+ // The result of a tab stays until the tab is opened.
+ announce({id:1,title:'Essai · Terminé',text:'**Résultat** <b>'})
+ if(!$('notices').textContent.includes('Résultat <b>'))throw Error('Résultat non affiché')
+ activate(1);if($('notices').children.length)throw Error('Résultat déjà lu')
+ activate(2)
 }
 // Last step of --test, messages only. Nothing is written to disk in this mode.
 function exerciseMove(){

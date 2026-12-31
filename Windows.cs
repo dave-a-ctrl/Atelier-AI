@@ -65,6 +65,16 @@ static class Clip {
  public const string ImageKeys="\u001bv";
 }
 
+// Only web pages: any other scheme could start a program.
+public static class WebLink {
+ public static string Clean(string raw){
+  string text=(raw??"").Trim();Uri uri;
+  if(text.StartsWith("www.",StringComparison.OrdinalIgnoreCase)&&text.IndexOf('.',4)>4)text="https://"+text;
+  if(text.Length>4096||!Uri.TryCreate(text,UriKind.Absolute,out uri)||uri.Scheme!="http"&&uri.Scheme!="https"||uri.Host==""||uri.UserInfo!="")return null;
+  return uri.AbsoluteUri;
+ }
+}
+
 public static class ProjectPath {
  public static string Resolve(string root,string text,bool strict=false){
   if(String.IsNullOrWhiteSpace(text)||text.Length>4096)return null;

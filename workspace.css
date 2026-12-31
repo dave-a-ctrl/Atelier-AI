@@ -20,3 +20,11 @@ textarea{display:block;width:100%;resize:vertical;font:14px/1.5 "Segoe UI";color
 #screen section{min-width:0;overflow:hidden}#screen.drop{outline:2px dashed var(--accent);outline-offset:-6px}
 #modal .row button{flex:none}#workhint{margin:7px 0 0}#toast{z-index:10}#toast.ok{background:#24443a}#brief{white-space:normal}#body h3{margin:18px 0 7px}
 @media(max-height:700px){aside{gap:6px;padding:10px}#reports{min-height:110px}#files{min-height:65px}header{font-size:16px}button,select{padding:7px}}
+nav [data-state=agents]:before{background:#c9a2ff}
+nav em{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3b30;color:white;font:600 11px/18px "Segoe UI";text-align:center}nav em:empty{display:none}nav .moving{opacity:.6;cursor:grabbing}
+label.file button{flex:none;font-size:12px}#body pre.reading{max-height:62vh;font:14px/1.6 "Segoe UI"}
+#notices{position:fixed;right:20px;bottom:44px;width:min(400px,60vw);display:flex;flex-direction:column;gap:8px;z-index:9}
+.notice{padding:12px 14px;background:#232731;border:1px solid #4a4f5d;border-left:3px solid #7faaff;border-radius:10px;box-shadow:0 8px 24px #0008}
+.notice.ask{border-left-color:#ff7166}.notice .row b{flex:1}
+.notice p{margin:8px 0;max-height:170px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;color:#d4d7df}
+.volume{display:flex;align-items:center;gap:10px}.volume input{accent-color:var(--accent)}

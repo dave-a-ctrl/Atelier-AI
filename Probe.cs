@@ -1,6 +1,11 @@
 ﻿using System;
 class Probe {
  public static int Main(string[] args){
+ if(args.Length>0&&args[0]=="--test-args"){
+ Console.OutputEncoding=new System.Text.UTF8Encoding(false);
+ for(int i=1;i<args.Length;i++)Console.WriteLine(args[i]);
+ return 0;
+ }
  if(args.Length==1&&args[0]=="--test-fin"){
  Console.InputEncoding=new System.Text.UTF8Encoding(false);
  Console.WriteLine("PROBE_READY");

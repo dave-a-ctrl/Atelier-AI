@@ -31,6 +31,7 @@ function memoryText(d){
   ['Projet et décisions durables',d.permanent,700],
   ['Prochaine étape',d.next,500],
   ['Avancement',d.progress,160],
+  ['Opérations consignées',d.ops,320],
   ['État et précautions',d.memo,1200]
  ]
  return parts.filter(([,v])=>v?.trim()).map(([label,v,n])=>label+' : '+v.trim().slice(0,n)).join('\n').slice(0,3200)

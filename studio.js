@@ -1,5 +1,5 @@
 ﻿'use strict'
-let release='0.3.0', historyRequest=0, closing=null, progressText='', vaultPath=''
+let release='0.5.0', updating=false, leaving=[], historyRequest=0, closing=null, progressText='', vaultPath=''
 const countFR=n=>Number(n||0).toLocaleString('fr-FR')
 const bytesFR=n=>n>1073741824?(n/1073741824).toFixed(2)+' Go':(n/1048576).toFixed(1)+' Mo'
 const localDate=t=>t&&!isNaN(Date.parse(t))?new Date(t).toLocaleString('fr-FR'):t||''
@@ -10,13 +10,39 @@ function usageText(u){
 function about(){
  el('h3',body,'Atelier AI  '+release)
  el('p',body,'Espace de travail pour Claude Code et Codex CLI sur Windows 11 x64. Projet indépendant de dave-a-ctrl, sous licence MIT.')
- btn(body,'Dépôt GitHub et mises à jour',()=>send('repository'),'primary')
+ btn(body,'Rechercher une mise à jour',()=>send('updateCheck'),'primary')
+ btn(body,'Dépôt GitHub',()=>send('repository'))
+ el('div',body).id='updateState'
  el('h3',body,'Données locales')
  el('p',body,'Préférences, mémoire et sauvegardes dans %LOCALAPPDATA%\\AtelierAI. Les échanges et compteurs sont lus dans les journaux locaux des clients. La recherche ne transmet aucune requête au modèle.')
+ el('p',body,'Les comptes, droits et opérations des projets reliés sont dans Data\\Partage. Les jetons Google restent dans le coffre d’identifiants Windows.')
  el('p',body,'Les rapports de fermeture sont demandés au client actif. Ils peuvent consommer des tokens. Ne joins pas de secrets.')
  el('h3',body,'Composants')
  el('p',body,'Windows ConPTY · WebView2 SDK 1.0.2903.40 · xterm.js 5.5.0 · addon-fit 0.10.0. Licences dans le dossier d’installation.')
  btn(body,'Retour aux réglages',()=>openPage('Options',target))
+}
+function updateFound(m){
+ const box=$('updateState')
+ if(!box)return
+ box.replaceChildren()
+ if(m.state==='unknown')return el('p',box,m.reason)
+ if(m.state!=='new')return el('p',box,'Atelier AI est à jour. Version installée : '+m.release)
+ el('p',box,(m.version===m.release?'Correctif de la version '+m.version:'Version '+m.version)+' disponible'+(m.online?', publiée sur GitHub':', compilée sur ce PC')+(m.date?' le '+m.date:'')+'. Version installée : '+m.release)
+ btn(box,'Installer et redémarrer',()=>{box.replaceChildren();el('p',box,m.online?'Téléchargement et vérification…':'Préparation…');send('updateGet')},'primary')
+ el('small',box,'Les onglets ouverts se ferment comme en quittant, avec leur rapport. La version actuelle est archivée, puis Atelier AI se rouvre et propose de les reprendre.')
+}
+// Every way out goes through here, for a plain exit or an update.
+function leave(){
+ if(updating){store.resume=leaving.map(tabRecord);persist()}
+ send(updating?'updateNow':'exitNow')
+}
+// The window has just been opened again by the installer.
+function updated(m){
+ const title=m.ok?'Mise à jour installée · Atelier AI '+m.release:'Mise à jour impossible · version '+m.release+' conservée'
+ const tabs=store.resume||[];delete store.resume;persist()
+ if(!tabs.length){if(!announce({kind:m.ok?'done':'ask',title,text:m.value}))say(title,m.ok);return}
+ restoreList=tabs;openPage('Retour')
+ const box=el('div',body);body.prepend(box);el('h3',box,title);el('small',box,m.value)
 }
 function dashboard(parent,q){
  const d=meta(q),last=d.records[0],ongoing=[...sessions.values()].filter(s=>!s.ended&&s.path===q.path)
@@ -45,7 +71,7 @@ function dashboard(parent,q){
   for(const s of ongoing)btn(list,states[s.state]+' · '+s.label.textContent,()=>{panel.close();activate(s.id)})
  }
  const links=row(board)
- for(const page of ['Mémoire','Raccourcis','Rendus','Activité','Sauvegardes'])btn(links,page,()=>openPage(page,q))
+ for(const page of ['Mémoire','Connexions','Opérations','Rendus','Activité','Sauvegardes'])btn(links,page,()=>openPage(page,q))
 }
 function consumption(q){
  el('p',body,'Compteurs natifs par conversation, reprises dédupliquées par identifiant. Codex inclut le cache dans les entrées. Claude le compte séparément. Le total ne représente pas le prix facturé.')
@@ -89,7 +115,7 @@ function historyResult(m){
    openPage('Historique',q,m.rows[0],'aiguille')
   }else{
    if(m.rows.length!==1||!m.rows[0].text.includes('aiguille'))throw Error('Recherche')
-   window.probingHistory=false;panel.close();exerciseMove()
+   window.probingHistory=false;exerciseServices()
   }
   return
  }
@@ -140,6 +166,7 @@ function points(m){
  }
 }
 function studioPage(name,q,d,record,query,offset){
+ if(servicePage(name,q))return true
  switch(name){
  case 'À propos':about();return true
  case 'Tableau de bord':dashboard(body,q);return true
@@ -149,16 +176,17 @@ function studioPage(name,q,d,record,query,offset){
  }
  return false
 }
-function closingRequest(ids,exit){
+function closingRequest(ids,exit,update=false){
  if(closing){
   if(confirm('Rapport en attente. Abandonner la fermeture automatique et garder les onglets ouverts ?'))closing=null
   return
  }
+ updating=update;if(update)leaving=[...sessions.values()].filter(s=>!s.ended)
  const active=ids.map(id=>sessions.get(id)).filter(s=>s&&!s.ended)
  const needed=active.filter(s=>s.agent!=='cmd'&&!s.saved)
  if(!needed.length){
   if(active.length&&!confirm('Fermer et interrompre les éventuelles tâches en cours ?'))return
-  if(exit)send('exitNow');else closeTab(ids[0],true)
+  if(exit)leave();else closeTab(ids[0],true)
   return
  }
  const risky=needed.find(s=>s.pending||(!s.waiting&&(s.state==='busy'||s.state==='ask'||s.draft?.trim()||s.id===current&&$('draft').value.trim())))
@@ -176,7 +204,7 @@ function closingRequest(ids,exit){
  btn(r,'Revenir',()=>panel.close())
  btn(r,'Fermer sans attendre',()=>{
   if(!confirm('Interrompre les tâches ouvertes sans attendre de rapport ?'))return
-  panel.close();if(exit)send('exitNow');else closeTab(ids[0],true)
+  panel.close();if(exit)leave();else closeTab(ids[0],true)
  })
 }
 function beginClosing(ids,exit,needed){
@@ -200,12 +228,17 @@ function nextClose(){
  const x=closing;closing=null
  if(x.exit){
   if([...sessions.keys()].some(id=>!x.ids.includes(id)))return error('Nouvel onglet ouvert. Fermeture suspendue.')
-  send('exitNow')
+  leave()
  }else closeTab(x.ids[0],true)
 }
 function studioMessage(m,s){
+ if(serviceMessage(m,s))return true
  switch(m.op){
  case 'projects':release=m.release||release;return false
+ case 'update':updateFound(m);break
+ // Nothing closes if the page has been left meanwhile.
+ case 'updateReady':if(panel.open&&$('updateState')){panel.close();closingRequest([...sessions.keys()],true,true)}break
+ case 'updated':updated(m);break
  case 'requestClose':closingRequest([...sessions.keys()],true);break
  case 'startCancelled':if(s)closeTab(m.id,true);break
  case 'monitorIssue':if(s)s.monitorIssue=m.value;break
@@ -217,8 +250,14 @@ function studioMessage(m,s){
    persist()
   }
   if(u.state==='busy'&&s.state!=='ask'){if(!s.waiting&&!s.saved)s.reportDirty=true;setState(s,'busy')}
-  if(['done','ask','interrupted'].includes(u.state))setState(s,u.state)
-  if(closing&&s.saved&&u.state==='done')nextClose()
+  // The supervisor stopped talking, but its helpers still work.
+  s.wait=m.wait||0
+  // A resumed conversation starts with its old answers already read.
+  const fresh=(m.replies||0)-(s.replies??(s.back?m.replies||0:0));s.replies=m.replies||0
+  if(u.state==='done'&&s.wait)setState(s,'agents')
+  else if(['done','ask','interrupted'].includes(u.state))setState(s,u.state,m.answer)
+  received(s,fresh)
+  if(closing&&s.saved&&u.state==='done'&&!s.wait)nextClose()
   break
  }
  case 'history':case 'dialogue':historyResult(m);break
@@ -230,7 +269,7 @@ function studioMessage(m,s){
   if($('copyState')&&target?.path===m.path)$('copyState').textContent=progressText
   if(m.op==='backup'||m.op==='restored'){
    if(panel.open&&$('pointList'))send('points',{path:m.path})
-   else if(prefs.notify)send('notify',{value:progressText})
+   else announce({title:progressText})
   }
   break
  default:return false

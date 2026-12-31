@@ -58,7 +58,7 @@ partial class App {
  void SetupWorkspace(){
   tray=new NotifyIcon{Icon=Icon,Text="Atelier AI",Visible=false};
   EventHandler restore=(a,b)=>{Show();WindowState=FormWindowState.Normal;Activate();};
-  tray.DoubleClick+=restore;tray.BalloonTipClicked+=restore;
+  tray.DoubleClick+=restore;
   tray.ContextMenu=new ContextMenu(new[]{new MenuItem("Afficher",restore),new MenuItem("Quitter",(a,b)=>Close())});
   FormClosed+=(a,b)=>{tray.Dispose();foreach(var w in watchers.Values)w.Dispose();};
  }
@@ -142,9 +142,12 @@ partial class App {
   }catch(Exception e){Error("Historique des captures : "+e.Message);}
  }
  bool Extra(Msg m){
-  if(m.op=="notify"||m.op=="tray"){
-   tray.Visible=true;
-   if(m.op=="tray")Hide();else tray.ShowBalloonTip(4500,"Atelier AI",m.value,ToolTipIcon.Info);
+  if(m.op=="tray"){tray.Visible=true;Hide();return true;}
+  if(m.op=="sound"){if(!test)Chime.Play(m.value,m.x);return true;}
+  if(m.op=="openUrl"){
+   string url=WebLink.Clean(m.value);
+   if(url==null)throw new Exception("Adresse web non reconnue.");
+   if(!test)Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
    return true;
   }
   if(m.op=="full"){

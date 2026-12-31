@@ -18,9 +18,9 @@ class Project {public string path,name,folder,copies;public List<Move> moves;}
 // files lists the paths remembered by the project, now gives their new place.
 class Move {public string id,from,to;public string[] files,now;}
 #pragma warning disable 0649
-class Msg {public string op,path,name,folder,value,agent,session,brief,excludes,report; public bool retain,sure; public int id,x,y; public string[] files;}
+class Msg {public string op,path,name,folder,value,agent,session,brief,excludes,report,data; public bool retain,sure; public int id,x,y; public string[] files;}
 partial class App:Form {
- public const string Release="0.3.0";
+ public const string Release="0.5.0";
  WebView2 web=new WebView2{Dock=DockStyle.Fill};
  JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=16000000};
  Dictionary<int,Pty> terms=new Dictionary<int,Pty>();
@@ -54,7 +54,7 @@ partial class App:Form {
  Text="Atelier AI "+Release;Width=1300;Height=840;MinimumSize=new System.Drawing.Size(940,620);
  Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  StartPosition=FormStartPosition.CenterScreen;BackColor=System.Drawing.Color.FromArgb(21,23,28);Controls.Add(web);
- SetupWorkspace();
+ SetupWorkspace();SetupOperations();
  FormClosing+=ClosingStudio; telemetry.Tick+=(sender,eventArgs)=>{foreach(var pair in live.ToArray())Poll(pair.Key,pair.Value);}; FormClosed+=(sender,eventArgs)=>{telemetry.Dispose();live.Clear();};
  FormClosed+=(s,e)=>{foreach(var p in terms.Values)p.Dispose();};
  Shown+=async(s,e)=>{
@@ -160,7 +160,7 @@ partial class App:Form {
  if(String.IsNullOrEmpty(folder))return new FileInfo[0];
  return new DirectoryInfo(Dir(folder,"Dossier des rapports introuvable. Vérifie-le dans « Modifier le projet ».")).EnumerateFiles().Where(f=>new[]{".md",".txt",".markdown"}.Contains(f.Extension.ToLowerInvariant())&&(f.Attributes&(FileAttributes.Hidden|FileAttributes.ReparsePoint))==0).OrderByDescending(f=>f.LastWriteTimeUtc).Take(100).ToArray();
  }
- static string Launch(string mode,string[] files,Msg m){
+ static string Launch(string mode,string[] files,Msg m,string extra){
  bool codex=m.agent=="codex";
  if(mode=="cmd")return "";
  var exe=FindCli(codex?"codex":"claude");
@@ -169,6 +169,7 @@ partial class App:Form {
  string args="/s /k \"\"%ATELIER_CLI%\"";
  // The desktop CLI may lack the local package required by the shared server.
  if(codex)args+=" --no-daemon";
+ args+=extra;
  Guid uuid;
  if(mode=="continue")args+=codex?" resume --last":" --continue";
  else if(mode=="history")args+=codex?" resume":" --resume";
@@ -193,13 +194,13 @@ partial class App:Form {
  }
  void Dispatch(Msg m){
  Pty t;
- if(Studio(m)||Extra(m))return;
+ if(Studio(m)||Extra(m)||Operations(m))return;
  if(m.op=="reveal"){
  string root;
  if(!paths.TryGetValue(m.id,out root))throw new Exception("Onglet introuvable.");
  ProjectPath.Show(root,m.value,m.files);
  return;}
- if(m.op=="ready"){ListProjects();return;}
+ if(m.op=="ready"){ListProjects();TellUpdate();return;}
  if(m.op=="finish"){try{RequestReport(m.id);}catch(Exception ex){Post(new{op="failed",m.id,value=ex.Message});}return;}
  if(m.op=="cancelWatch"){waiting.Remove(m.id);return;}
  if(m.op=="result"&&test){Finish(m.value);return;}
@@ -221,7 +222,7 @@ partial class App:Form {
  return;}
  if(m.op=="input"){if(terms.TryGetValue(m.id,out t))t.Send(m.value);return;}
  if(m.op=="size"){if(terms.TryGetValue(m.id,out t))t.Resize(m.x,m.y);return;}
- if(m.op=="close"){waiting.Remove(m.id);Unfollow(m.id);StopTrack(m.id);agents.Remove(m.id);paths.Remove(m.id);if(terms.TryGetValue(m.id,out t)){terms.Remove(m.id);t.Dispose();}return;}
+ if(m.op=="close"){waiting.Remove(m.id);Loosen(m.id);Unfollow(m.id);StopTrack(m.id);agents.Remove(m.id);paths.Remove(m.id);if(terms.TryGetValue(m.id,out t)){terms.Remove(m.id);t.Dispose();}return;}
  if(m.op=="browse"){
  BeginInvoke(new Action(delegate{
  try{
@@ -275,6 +276,7 @@ partial class App:Form {
  var before=projects;
  projects=projects.Where(v=>v!=old).ToList();projects.Insert(0,q);
  try{Save();}catch{projects=before;throw;}
+ if(move&&!test)try{Store.Move(old.path,path);}catch(Exception ex){Post(new{op="warn",value="Les connexions du projet n’ont pas suivi : "+ex.Message});}
  ListProjects();return;}
  if(p==null){if(m.op=="start")throw new Exception("Projet introuvable.");return;}
  if(m.op=="files"){
@@ -292,7 +294,7 @@ partial class App:Form {
    }catch(IOException){issue="Rapport en cours d’écriture. Actualise dans quelques instants.";}
    catch(UnauthorizedAccessException){issue="Accès au rapport refusé.";}
   }
-  Post(new{op="files",p.path,p.folder,handoff,issue,files=list.Select(f=>new{f.Name,date=f.LastWriteTime.ToString("dd/MM/yy HH:mm")}).ToArray()});
+  Post(new{op="files",p.path,p.folder,handoff,issue,ops=Brief(p.path),files=list.Select(f=>new{f.Name,date=f.LastWriteTime.ToString("dd/MM/yy HH:mm")}).ToArray()});
   return;
  }
  if(m.op!="start")return;
@@ -300,7 +302,8 @@ partial class App:Form {
  var selected=m.value=="reports"?Reports(p.folder).Where(f=>m.files.Contains(f.Name)).Take(10).Select(f=>f.FullName).ToArray():new string[0];
  if(m.value=="reports"&&selected.Length!=m.files.Length)throw new Exception("Actualise la liste et choisis jusqu’à 10 rapports.");
  if(test){m.session=null;if(codexTest)m.agent="codex";}
- string args=Launch(m.value,selected,m);
+ string args;
+ try{args=Launch(m.value,selected,m,Tie(m,p.path));}catch{Untie();Loosen(m.id);throw;}
  if(demo){
  Environment.SetEnvironmentVariable("ATELIER_PROBE",Path.Combine(home,"Probe.exe"));
  args="/s /k \"\"%ATELIER_PROBE%\" --test-fin\"";
@@ -314,10 +317,11 @@ partial class App:Form {
  try{
  terms[m.id]=new Pty(work,args,m.x,m.y,
  b=>Ui(()=>Post(new{op="data",m.id,b})),
- ()=>Ui(()=>{Unfollow(m.id);StopTrack(m.id);terms.Remove(m.id);Post(new{op="end",m.id});}));
- }finally{Environment.SetEnvironmentVariable("ATELIER_PROBE",null);Environment.SetEnvironmentVariable("ATELIER_REPRISE",null);Environment.SetEnvironmentVariable("ATELIER_CLI",null);}
+ ()=>Ui(()=>{Unfollow(m.id);StopTrack(m.id);Loosen(m.id);terms.Remove(m.id);Post(new{op="end",m.id});}));
+ }catch{Loosen(m.id);throw;
+ }finally{Untie();Environment.SetEnvironmentVariable("ATELIER_PROBE",null);Environment.SetEnvironmentVariable("ATELIER_REPRISE",null);Environment.SetEnvironmentVariable("ATELIER_CLI",null);}
  paths[m.id]=p.path;agents[m.id]=m.agent;StartMonitor(m,p);
  try{Track(m.id,p.path,m.excludes);}catch(Exception ex){Post(new{op="change",m.id,kind="Error",value=ex.Message});}
- projects.Remove(p);projects.Insert(0,p);Post(new{op="started",m.id});Save();ListProjects();
+ projects.Remove(p);projects.Insert(0,p);Post(new{op="started",m.id,key=keys.ContainsKey(m.id)?keys[m.id]:""});Save();ListProjects();
  }
 }

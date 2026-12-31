@@ -31,16 +31,16 @@ dialog{background:#1d2027;color:white;border:1px solid #414552;border-radius:14p
 #finishinfo.ok{color:#95d9b4}
 #finishbar button{white-space:nowrap}#finish{color:var(--accent);border-color:#79503d}
 #status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-</style><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="studio.css">
+</style><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="services.css">
 <aside>
 <header><img src="atelier.ico">Atelier AI <span class="spacer"></span><button class="plain" id="settings">Réglages</button></header>
 <div class="row"><span class="small">Projets récents</span><button class="plain coral" id="add">＋ Ajouter</button></div>
 <div id="projects"></div>
-<div class="row"><button id="pin" title="Favori">☆</button><button class="stretch" id="dash">Tableau de bord</button></div><hr>
+<div class="row"><button id="pin" title="Favori">☆</button><button class="stretch" id="dash">Tableau de bord</button><button id="watchAll" title="Tous les projets, blocages et vérifications">Suivi</button></div><hr>
 <div class="row"><span class="small">Démarrage</span><button id="edit" class="plain">Modifier le projet</button></div>
 <select id="agent" aria-label="Assistant"><option value="claude">Claude Code</option><option value="codex">Codex</option></select>
 <select id="mode" aria-label="Mode de démarrage"><option value="smart">Reprise courte</option><option value="history">Choisir une session native</option><option value="new">Nouvelle conversation</option><option value="continue">Dernière conversation</option><option value="reports">Reprise avec rapports</option></select>
-<div id="reports" hidden><div class="row"><b id="count"></b><button class="plain coral" id="refresh">Actualiser</button></div><div id="files"></div><small>Survole un rapport pour lire son nom complet.</small></div>
+<div id="reports" hidden><div class="row"><b id="count"></b><button class="plain coral" id="refresh">Actualiser</button></div><div id="files"></div><small>Coche ceux à transmettre, ou clique sur Lire.</small></div>
 <button id="brief" class="plain coral">Aperçu de la reprise</button>
 <button class="primary" id="launch">Démarrer Claude　↗</button>
 <button id="cmd">Ouvrir l’invite de commandes</button>
@@ -55,7 +55,7 @@ dialog{background:#1d2027;color:white;border:1px solid #414552;border-radius:14p
 <div id="writer" hidden>
 <textarea id="draft" rows="2" placeholder="Prépare un message ou dépose des fichiers ici…"></textarea>
 <div class="row"><button id="library" class="plain">Prompts</button><button id="voice" class="plain" title="Dictée Windows • Win + H">Dictée</button><button id="clips" class="plain">Images</button><span class="spacer"></span><button id="insert">Insérer dans le terminal</button></div></div>
-<footer><button id="compose" class="plain coral">Rédiger</button><span id="status" class="cut">Prêt</span><button class="plain coral" id="reveal" hidden>Voir dans l’Explorateur</button><span>Ctrl + clic　 Chemin　　Maj + Entrée　 Nouvelle ligne</span></footer></main>
+<footer><button id="compose" class="plain coral">Rédiger</button><span id="status" class="cut">Prêt</span><button class="plain coral" id="reveal" hidden>Voir dans l’Explorateur</button><span>Ctrl + clic　 Chemin ou lien　　Maj + Entrée　 Nouvelle ligne</span></footer></main>
 <dialog id="modal"><h2 id="heading"></h2>
 <label>Nom du projet</label><input id="name" placeholder="Nom du dossier par défaut">
 <label>Dossier de travail</label><div class="row"><input id="work" placeholder="D:\Projets\Mon projet"><button id="pick">Parcourir</button></div><p id="workhint"></p>
@@ -63,6 +63,6 @@ dialog{background:#1d2027;color:white;border:1px solid #414552;border-radius:14p
 <small>Fichiers .md, .markdown ou .txt directement dans ce dossier.</small><div id="err"></div>
 <div class="row"><button id="remove" class="plain">Retirer de la liste</button><span style="flex:1"></span><button id="cancel">Annuler</button><button id="save" class="primary">Enregistrer</button></div></dialog>
 <dialog id="panel"><div class="row"><h2 id="panelTitle"></h2><button class="plain" id="panelClose">Fermer ×</button></div><div class="row" id="sections"></div><div id="body"></div></dialog>
-<div id="toast" hidden></div>
-<script src="lib/package/lib/xterm.js"></script><script src="lib/package/lib/addon-fit.js"></script><script src="paths.js"></script><script src="memory.js"></script><script src="ui.js"></script><script src="studio.js"></script><script src="workspace.js"></script>
+<div id="notices" role="status"></div><div id="toast" hidden></div>
+<script src="lib/package/lib/xterm.js"></script><script src="lib/package/lib/addon-fit.js"></script><script src="paths.js"></script><script src="memory.js"></script><script src="ui.js"></script><script src="studio.js"></script><script src="workspace.js"></script><script src="services.js"></script><script src="notices.js"></script>
 </html>

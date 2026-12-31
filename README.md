@@ -75,6 +75,49 @@ Le détail du rapport vient ensuite. L’analyse se limite aux 64 000 premiers c
 
 **Réglages → À propos** indique la version, la licence, les composants, le dossier des données et le lien GitHub. Les notifications, historiques des captures et brouillons insérés et la proposition de retrouver les onglets précédents se règlent aussi dans **Réglages**.
 
+## Nouveautés de la version 0.4.0
+
+Rien ne change pour un projet tant que **Connexions → Relier ce projet** n’est pas activé. Un projet relié donne à ses nouvelles sessions Claude Code et Codex des outils communs, le journal des opérations, les droits accordés et les profils d’agents du projet. Les réglages des deux clients ne sont pas modifiés.
+
+| Rubrique | Utilité |
+| --- | --- |
+| **Connexions** | Une ligne par service : identité, lecture vérifiée, écriture autorisée, écriture testée, dernier contrôle et dernier échec. **Tester** lit seulement. **Test réel** demande au client d’ouvrir une page dans Chrome et consomme des tokens. |
+| **Autorisations** | Droits par client, service, cible et action (lecture, modification, publication, envoi), avec durée et révocation immédiate. |
+| **Opérations** | Journal préparé, simulé, publié, vérifié, bloqué, avec date, agent, cible et preuve. Une opération simulée ne peut pas devenir « vérifiée ». Autoriser prépare le message de reprise dans le bon onglet. |
+| **Publication** | Copies des fichiers en ligne avant remplacement, captures FR et EN dans un navigateur isolé, mesures Search Console. |
+| **Surveillance** | Contrôle d’adresses HTTPS avec fréquence, plage horaire, fuseau et pause. Une alerte par panne, puis le rétablissement. |
+| **Suivi** | Tous les projets, leurs agents, blocages, dernières vérifications et rapports. |
+
+### Mise en route
+
+1. Dans **Connexions**, choisir **Relier ce projet**, remplir les parties utiles, puis **Enregistrer**. Ouvrir une nouvelle session : les onglets déjà ouverts gardent leur configuration.
+2. **Chrome** : installer l’extension du client dans le profil voulu et activer Chrome pour le projet. Les sites autorisés se règlent dans l’extension.
+3. **Google** : créer un identifiant OAuth « Application de bureau » dans Google Cloud, avec les API Gmail, Apps Script et Search Console. Si l’application OAuth reste en mode test, Google peut demander une reconnexion au bout de 7 jours.
+4. **OVH** : créer une clé SSH hors du projet, puis comparer l’empreinte lue avec celle publiée par l’hébergeur avant de l’enregistrer.
+5. **Codex** : ouvrir `/hooks` une fois et approuver le contrôle des fichiers réservés. Sans cette approbation, il ne s’exécute pas.
+
+### Limites à connaître
+
+- Les droits s’appliquent aux outils Atelier. Une commande que le client lance lui-même dans son terminal, ou une action directe dans Chrome, dépend des autorisations du client et de l’extension. Ce n’est pas un bac à sable.
+- La réservation des fichiers couvre les outils d’écriture des clients, pas les écritures faites par une commande du terminal. Dans Codex, elle est inactive si le dossier d’installation contient une espace.
+- Codex en terminal (0.180.0-alpha.5.1, testé le 30 décembre 2026) n’atteint pas l’extension Chrome, même avec l’application ChatGPT ouverte. Atelier AI affiche alors « Liaison indisponible ». Utiliser Claude Code pour les tâches Chrome.
+- L’API Gmail ne donne pas accès aux deux menus de signature par défaut. Ils se règlent dans Chrome.
+- La surveillance s’arrête quand Atelier AI est fermé.
+- Search Console publie ses données avec retard et n’affiche pas toutes les requêtes.
+- La configuration, les droits et le journal sont dans `%LOCALAPPDATA%\AtelierAI\Data\Partage`. Les jetons Google sont dans le coffre d’identifiants Windows. Les valeurs qui ressemblent à un secret sont masquées avant écriture, sans garantie de tout reconnaître.
+
+## Nouveautés de la version 0.5.0
+
+- **Son d’Atelier AI** : un son quand une tâche est terminée, un autre quand une validation est attendue. Les notifications Windows ne sont plus utilisées. Volume, écoute et coupure dans **Réglages**.
+- **Fin de toute l’équipe** : quand le client délègue à des sous-agents, l’onglet affiche « Sous-agents en cours ». Le son et le résumé arrivent une seule fois, après la réponse finale. Un sous-agent sans activité pendant 30 minutes n’est plus attendu.
+- **Nouveaux messages** : un badge rouge sur l’onglet compte les réponses pas encore vues, une par réponse finale. Les commentaires écrits pendant le travail ne comptent pas. Il disparaît quand l’onglet est à l’écran, et la pastille bleue « Terminé » devient verte « Disponible ».
+- **Résultat affiché** : si l’onglet n’est pas à l’écran, une carte montre le début de la réponse. Ce texte n’est pas enregistré.
+- **Liens web** : Ctrl + clic ouvre les adresses `https://`, `http://` et `www.` dans le navigateur par défaut.
+- **Chemins sur plusieurs lignes** : Ctrl + clic fonctionne aussi dans un cadre, dans un tableau et jusqu’à quatre lignes.
+- **Lire un rapport** : bouton **Lire** à côté de chaque fichier dans **Reprise avec rapports**, sans démarrer de client.
+- **Mise à jour** : **Réglages → À propos → Rechercher une mise à jour** compare la version installée à la dernière publiée sur GitHub, et à celle compilée dans le dossier voisin `Source\bin` s’il existe. **Installer et redémarrer** vérifie l’archive avec l’empreinte SHA-256 donnée par GitHub, ferme les onglets comme en quittant, archive la version actuelle dans `Anciennes-versions`, à côté du dossier de l’application, puis rouvre Atelier AI. Le bouton **Reprendre les onglets** retrouve alors ceux qui étaient ouverts. Atelier AI doit être seul dans son dossier. Une version antérieure à la 0.5.0 se remplace encore à la main.
+- **Ordre des onglets** : les glisser dans la barre. L’ordre est conservé pour la réouverture.
+
 ## Déplacer un projet
 
 1. Fermer les onglets du projet, puis déplacer son dossier avec l’Explorateur Windows. Atelier AI ne déplace aucun fichier.
@@ -86,6 +129,7 @@ Claude Code et Codex rangent leurs conversations par dossier de travail. Après 
 
 ## Fichiers et confidentialité
 
+- La recherche de mise à jour ne part que sur un clic. GitHub reçoit alors une demande ordinaire, au nom de `AtelierAI`, sans compte ni donnée de projet.
 - Les réglages, historiques et copies locales résident dans `%LOCALAPPDATA%\AtelierAI` (dossiers Data et Web). Ils ne dépendent pas du dossier d’installation : l’application peut être déplacée. Une seule fenêtre Atelier AI à la fois, car deux programmes ouverts écraseraient leurs mémoires. L’application refuse donc de s’ouvrir deux fois, mais les versions antérieures à 0.3.0 ne font pas cette vérification. Retirer un projet de la liste conserve ses fichiers et ses données locales.
 - Le texte de la fiche, les messages et les fichiers que le client lit peuvent être transmis au fournisseur choisi. Les clients conservent leurs propres réglages et autorisations. Éviter les secrets dans les fiches, consignes, rapports et prompts. Aucun compte GitHub n’est requis pour utiliser Atelier.
 - L’historique des images collées et celui des messages insérés via **Rédiger** sont désactivés par défaut. Une fois activés, ils conservent jusqu’à 12 captures et 50 messages par projet. Les captures sont des PNG dans Data\Copies. Désactiver l’option arrête les futures copies.
@@ -97,7 +141,13 @@ Claude Code et Codex rangent leurs conversations par dossier de travail. Après 
 
 Depuis PowerShell à la racine du dépôt, exécuter `.\build.ps1`. Le script utilise tar.exe, le compilateur .NET Framework x64 et télécharge les dépendances épinglées avec contrôle SHA-256. L’application se trouve dans `bin\AtelierAI.exe`.
 
-Avec Node.js et Claude Code installés, lancer `.\tests.ps1` ou `.\tests.ps1 -Codex` pour inclure Codex. Les tests utilisent des projets temporaires, un programme de simulation et les commandes de version des clients. Les scénarios couvrent aussi un fichier de 101 Mio, une copie altérée, un autre processus, des journaux simulés, la recherche et la fermeture après rapport. Aucune conversation payante n’est lancée.
+Avec Node.js et Claude Code installés, lancer `.\tests.ps1` ou `.\tests.ps1 -Codex` pour inclure Codex. Les tests utilisent des projets temporaires, un programme de simulation et les commandes de version des clients. Les scénarios couvrent aussi un fichier de 101 Mio, une copie altérée, un autre processus, des journaux simulés, la recherche et la fermeture après rapport. Aucune conversation payante n’est lancée. Les groupes indépendants s’exécutent en parallèle.
+
+Les services Google, HTTPS et Git sont imités localement. Pour ajouter la publication SFTP, installer le paquet npm `ssh2` hors du dépôt et indiquer son dossier : `.\tests.ps1 -Codex -Ssh2 C:\essai\node_modules\ssh2`.
+
+`.\install.ps1` archive l’installation du dossier voisin `App` dans `Anciennes-versions`, puis copie la version compilée. Il refuse de s’exécuter si Atelier AI est ouvert. À partir de la version 0.5.0, le bouton de **À propos** le lance et attend la fermeture.
+
+`.\package.ps1` prépare dans `paquet` l’archive d’une publication, sans rien publier. Pour que le bouton la trouve, la version GitHub porte l’étiquette `v` suivie du numéro et contient ce ZIP sous son nom d’origine.
 
 Le terminal repose sur ConPTY, xterm.js 5.5.0, addon-fit 0.10.0 et WebView2 SDK 1.0.2903.40. Les licences des dépendances sont incluses dans l’archive. Projet indépendant, sans affiliation avec les éditeurs des clients.
 
