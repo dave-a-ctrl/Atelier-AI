@@ -1,0 +1,32 @@
+﻿#panel{width:min(980px,94vw)}
+#sections{gap:4px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#sections button{font-size:12px;padding:7px 8px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile,.focusCard{padding:16px;border:1px solid var(--line);border-radius:11px;background:#171a21;text-align:left}
+.tile strong{font:600 25px 'Segoe UI';display:block;color:var(--accent);margin:7px 0}
+.tile small{white-space:normal}
+.focusCard{margin:12px 0;user-select:text;overflow-wrap:anywhere}
+.focusCard p{white-space:pre-wrap;max-height:210px;overflow:auto;color:#d4d7df}
+.focusCard h3{margin-top:5px!important}
+.focusCard progress{width:100%;accent-color:var(--accent)}
+#historyResults .file p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#historyResults pre{font:14px/1.6 "Segoe UI";margin:4px 0 16px}
+#copyState{color:#92dab8}
+nav [data-state=interrupted]:before{background:#e78377}
+@media(max-width:980px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pair{display:flex;gap:10px;margin:8px 0;cursor:zoom-in;border-radius:8px}.pair:focus{outline:2px solid var(--accent)}.pair figure{flex:1;min-width:0;margin:0}.pair.alone figure{max-width:calc(50% - 5px)}
+#body .shot{aspect-ratio:16/9;background:#101217;border-radius:8px;overflow:hidden;display:grid;place-items:center}#body .shot img{width:100%;height:100%;object-fit:contain;margin:0}
+figcaption{font-size:12px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+#body input[type=range]{accent-color:var(--accent);padding:0}.over{position:relative;--cut:50%}.over figure{margin:0}.over figcaption{display:none}.over .under{position:absolute;inset:0;clip-path:inset(0 var(--cut) 0 0)}
+#body .asked{max-height:30vh;font:12px/1.45 Consolas,monospace}#tasks .file b{white-space:normal}
+#body .changed{max-height:46vh;overflow:auto;margin-top:10px}.changed label{display:flex;gap:8px;align-items:center;margin:0;padding:5px 4px;border-bottom:1px solid #2b2e37;font-size:13px}.changed span{overflow-wrap:anywhere}.changed small{flex:none;margin:0}.changed .odd{color:#ffb3a4}
+#card,#cardQueue{flex:none;font-size:12px;text-align:left;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#card:before,#cardQueue:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#6d7280;margin-right:7px}
+#card[data-load=repos]:before,#cardQueue[data-state=libre]:before{background:#79dbaa}#card[data-load=utilisee]:before{background:#ffc16d}#card[data-load=forte]:before{background:#ff8e8e}#cardQueue[data-state=attend]:before{background:#7faaff}
+.cardState{border-left:4px solid #6d7280}.cardState[data-load=repos]{border-left-color:#79dbaa}.cardState[data-load=utilisee]{border-left-color:#ffc16d}.cardState[data-load=forte]{border-left-color:#ff8e8e}
+#queueList input[type=number]{width:70px!important;flex:none}#queueList details label{margin:8px 0}
+.step.line{border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:6px 0}.step.line[data-etat=faite]{border-left-color:#79dbaa}.step.line[data-etat=travail],.step.line[data-etat=lance]{border-left-color:#7faaff}.step.line[data-etat=avalider]{border-left-color:#ffc16d}.step.line[data-etat=echec]{border-left-color:#ff8e8e}
+.svcRow progress{width:100%;height:6px;appearance:none;border:0}.svcRow progress::-webkit-progress-bar{background:#2b2e37;border-radius:3px}.svcRow progress::-webkit-progress-value{background:var(--accent);border-radius:3px}#body .step input:not([type=checkbox]){width:100%}#missionNew .step label{margin-right:16px}#missionNew .row{flex-wrap:wrap}
+#card~#cardWho{font-size:12px;text-align:left;padding:2px 4px}
+#body .zoomPane{position:relative;height:max(300px,calc(100dvh - 330px));overflow:hidden;background:#101217;border-radius:8px;cursor:zoom-in;touch-action:none;--x:0px;--y:0px;--z:1}#body .zoomPane.zoomed{cursor:grab}#body .zoomPane.zoomed:active{cursor:grabbing}
+#body .zoomPane figure{position:absolute;inset:0;margin:0}#body .zoomPane figcaption{display:none}#body .zoomPane .shot{height:100%;aspect-ratio:auto;border-radius:0}#body .zoomPane .shot img{position:absolute;inset:0;transform:translate(var(--x),var(--y)) scale(var(--z));transform-origin:0 0;user-select:none;-webkit-user-drag:none}
+#body .paneBar{position:absolute;right:8px;bottom:8px;z-index:2;display:flex;gap:2px;background:#1d212aee;border-radius:9px;padding:3px;cursor:default}#body .paneBar button{padding:5px 11px;margin:0;background:transparent;border:0}#body .paneBar button:hover{background:#383e4b}

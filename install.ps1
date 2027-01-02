@@ -4,8 +4,8 @@ param([string]$App=(Join-Path (Split-Path $PSScriptRoot) 'App'),[string]$Archive
 $ErrorActionPreference='Stop'
 # In a downloaded release the files are beside this script.
 $bin=Join-Path $PSScriptRoot 'bin';if(!(Test-Path $bin)){$bin=$PSScriptRoot}
-$files='AtelierAI.exe','AtelierOutils.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','LICENSE-fit.txt','atelier.ico','index.html','paths.js','memory.js','ui.js','workspace.js','workspace.css','studio.js','studio.css','services.js','services.css','notices.js','lib'
-function Test-Running{[bool](Get-Process AtelierAI,AtelierOutils -ErrorAction SilentlyContinue | Where-Object {$_.Path -and $_.Path.StartsWith("$App\",[StringComparison]::OrdinalIgnoreCase)})}
+$files='AtelierAI.exe','AtelierOutils.exe','AtelierMoteur.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','LICENSE-fit.txt','atelier.ico','index.html','paths.js','memory.js','ui.js','workspace.js','workspace.css','studio.js','studio.css','services.js','services.css','decisions.js','attente.js','missions.js','notices.js','vue.js','vue.css','echanges.js','fiches.js','ensemble.js','voix.js','dictee.js','dessin.js','lib'
+function Test-Running{[bool](Get-Process AtelierAI,AtelierOutils,AtelierMoteur -ErrorAction SilentlyContinue | Where-Object {$_.Path -and $_.Path.StartsWith("$App\",[StringComparison]::OrdinalIgnoreCase)})}
 # A program that has just closed may still hold the folder for a moment.
 function Move-Folder($from,$to){
  for($i=0;;$i++){

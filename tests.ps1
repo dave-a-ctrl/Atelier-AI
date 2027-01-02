@@ -1,28 +1,28 @@
 ﻿param([switch]$Codex,[string]$Ssh2)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
-foreach($file in 'ui.js','studio.js','paths.js','workspace.js','memory.js','services.js','notices.js'){
- node --check $file
- if($LASTEXITCODE){throw $file}
+foreach($file in Get-ChildItem web\*.js){
+ node --check $file.FullName
+ if($LASTEXITCODE){throw $file.Name}
 }
 $csc="$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $refs='/r:System.Web.Extensions.dll','/r:bin/Microsoft.Web.WebView2.Core.dll','/r:bin/Microsoft.Web.WebView2.WinForms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll'
 foreach($name in 'TestStudio','TestServices'){
- & $csc /nologo /codepage:65001 /target:exe /main:$name /platform:x64 /out:bin/$name.exe $refs "$name.cs" (Get-Content sources.txt)
+ & $csc /nologo /codepage:65001 /target:exe /main:$name /platform:x64 /out:bin/$name.exe $refs "tests\$name.cs" 'src\*.cs'
  if($LASTEXITCODE){throw "Compilation $name"}
 }
 $server=$null;$env:ATELIER_TEST_SFTP=''
 if($Ssh2){
  $sftp=Join-Path $env:TEMP ('atelier-sftp-'+[guid]::NewGuid().ToString('N'))
  New-Item -ItemType Directory "$sftp\racine" | Out-Null
- $server=Start-Process node -ArgumentList ('test-sftp.js "{0}" "{1}\racine" "{1}\info"' -f $Ssh2,$sftp) -PassThru -WindowStyle Hidden
+ $server=Start-Process node -ArgumentList ('tests/test-sftp.js "{0}" "{1}\racine" "{1}\info"' -f $Ssh2,$sftp) -PassThru -WindowStyle Hidden
  for($i=0;$i -lt 50 -and !(Test-Path "$sftp\info");$i++){Start-Sleep -Milliseconds 200}
  $env:ATELIER_TEST_SFTP=(Get-Content "$sftp\info" -Raw)+"|$sftp\racine|$sftp\info.log"
 }
 $paquet=Join-Path $env:TEMP ('atelier-zip-'+[guid]::NewGuid().ToString('N'))
 $env:ATELIER_TEST_PAQUET=@(.\package.ps1 -Out $paquet)[0]
 # Each group has its own folder, port and processes: they run together, and every one is read at the end.
-$groups=@(@{name='natif';exe='TestStudio';args=' '})
+$groups=@(@{name='natif';exe='TestStudio';args=' '},@{name='moteur';exe='TestStudio';args='moteur'})
 foreach($g in 'donnees','google','depot','apercu','maj','site'){$groups+=@{name=$g;exe='TestServices';args=$g}}
 try{
  foreach($g in $groups){
@@ -34,7 +34,7 @@ try{
  $maj=Join-Path $env:TEMP ('atelier-maj-'+[guid]::NewGuid().ToString('N'))
  New-Item -ItemType Directory "$maj\Source\bin","$maj\App" | Out-Null
  Copy-Item install.ps1,README.md,LICENSE "$maj\Source"
- Get-ChildItem index.html,atelier.ico,*.js,*.css,bin\*.dll,bin\LICENSE*,bin\AtelierOutils.exe | Copy-Item -Destination "$maj\Source\bin" -Recurse
+ Get-ChildItem web\*,bin\*.dll,bin\LICENSE*,bin\AtelierOutils.exe,bin\AtelierMoteur.exe | Copy-Item -Destination "$maj\Source\bin" -Recurse
  Copy-Item bin\lib "$maj\Source\bin" -Recurse
  Set-Content "$maj\App\ancienne.txt" 'x'
  Set-Content "$maj\faux.cs" '[assembly:System.Reflection.AssemblyFileVersion("7.8.9")]class F{static void Main(){System.IO.File.WriteAllText(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,"ouverte.txt"),"x");}}'
@@ -43,11 +43,11 @@ try{
  $busy=Start-Process cmd.exe -ArgumentList '/d /c ping -n 4 127.0.0.1 >nul' -WorkingDirectory "$maj\App" -PassThru -WindowStyle Hidden
  $setup=Start-Process powershell.exe -ArgumentList ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}\Source\install.ps1" -App "{0}\App" -After {1} -Note "{0}\note.txt" -Open' -f $maj,$busy.Id) -PassThru -WindowStyle Hidden
  # Meanwhile, in this window: the interface tests share one profile, so they stay one after the other.
-node test-memory.js
+node tests/test-memory.js
 if($LASTEXITCODE){throw 'mémoire'}
-node test-paths.js
+node tests/test-paths.js
 if($LASTEXITCODE){throw 'xterm links'}
-Add-Type -Path .\Handoff.cs,.\Relocation.cs,.\Windows.cs
+Add-Type -Path .\src\Handoff.cs,.\src\Relocation.cs,.\src\Windows.cs
 $fixture=Join-Path $env:TEMP ('atelier-test-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path "$fixture\Images" | Out-Null
 Set-Content "$fixture\scene.blend" -Value 'test'
@@ -100,7 +100,7 @@ if($h.links.Count -ne 1 -or $h.links[0].path -ne "$new\UE\a.uproject"){throw 'An
 foreach($path in "$fixture\Voisin","$old\UE\absent.txt","$old\UE2\a.uproject"){
  if([Relocation]::Follow($places,"$new\UE",$path) -ne $path){throw "Chemin inchange $path"}
 }
-$root=(Get-Location).Path
+$root=Join-Path $PSScriptRoot 'src'
 foreach($path in 'App.cs','.\App.cs:18:2','./App.cs#L71',"$root\App.cs", "file:///$($root.Replace('\','/'))/App.cs"){
  if([ProjectPath]::Resolve($root,$path,$false) -ne "$root\App.cs"){throw $path}
 }
@@ -113,7 +113,7 @@ foreach($url in 'file:///C:/Windows/notepad.exe','javascript:alert(1)','ms-setti
 foreach($path in '\\host\share\x','https://example.org','unknown.bin','cmd /c echo test'){
  if([ProjectPath]::Resolve($root,$path,$false)){throw "unexpected target $path"}
 }
-$flags=@('--test','--test-fin')
+$flags=@('--test','--test-fin','--test-retour')
 if($Codex){$flags+='--test-codex'}
 foreach($flag in $flags){
  $start=Get-Date

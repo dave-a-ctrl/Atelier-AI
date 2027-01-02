@@ -1,0 +1,16 @@
+﻿.svcRow{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0;background:#171a21;user-select:text;overflow-wrap:anywhere}
+.svcRow p{margin:5px 0;color:#d4d7df;white-space:pre-wrap}.svcRow .fact{margin:4px 0}.svcRow .fact b{display:inline;color:var(--muted);font-weight:600}
+.svcRow small,.formBox small,#body>small,.steps small,#seo small,#captures small{white-space:normal}
+#body .svcRow .row{margin:3px 0}#body .svcRow b{white-space:normal}
+.chip{font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;background:#343843;color:#d5d9e3;white-space:nowrap}
+.chip.ok,.chip.verifie{background:#1f4236;color:#92dab8}.chip.publie{background:#233b5c;color:#a9c9ff}
+.chip.simule,.chip.averifier,.chip.prepare,.chip.configurer{background:#4a3b22;color:#ffd08a}
+.chip.bloque,.chip.echec,.chip.liaison,.chip.fonction,.chip.intervention{background:#56302c;color:#ffb3a4}
+#body details{border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin:8px 0}#body .svcRow details{border:0;padding:3px 0;margin:0}
+#body summary{cursor:pointer;font-weight:600}#body .svcRow summary{font-weight:400;color:var(--muted);font-size:12px}
+.formBox label{display:block;margin:12px 0 5px}#body .formBox input:not([type=checkbox]),#body .formBox select{width:100%}
+.formBox .focusCard input{margin:4px 0}.steps{margin-top:8px;padding-left:10px;border-left:2px solid var(--line)}
+.saveBar{position:sticky;bottom:-25px;background:#1d2027;padding:12px 0;border-top:1px solid var(--line)}
+.selectable{user-select:text}#seo table{border-collapse:collapse;width:100%;margin:10px 0}#seo td,#seo th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-weight:400;overflow-wrap:anywhere}#seo th{color:var(--muted)}
+#seo td:not(:first-child),#seo th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+#body input[type=date],#body input[type=time],#body select{color-scheme:dark}

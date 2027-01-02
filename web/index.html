@@ -1,0 +1,72 @@
+﻿<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src data:; connect-src 'none'">
+<link rel="stylesheet" href="lib/package/css/xterm.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111318;color:#eeeef1;font:14px "Segoe UI",sans-serif;display:flex;height:100vh;overflow:hidden;user-select:none;--accent:#ffa881;--line:#33363f;--muted:#a9afbd}
+aside{width:326px;background:#1a1d24;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px;gap:12px;overflow:auto;flex-shrink:0}
+header,.row,footer,nav{display:flex;align-items:center;gap:8px}header{font-weight:600;font-size:19px;letter-spacing:-.4px;margin-bottom:8px}header img{width:33px}button,input,select{font:inherit;color:inherit;background:#262a33;border:1px solid #393e49;border-radius:8px;padding:9px 11px;min-width:0}button,select{cursor:pointer}button:hover{background:#353945}button:disabled{opacity:.45;cursor:default}
+.small{font-size:11px;letter-spacing:1.35px;font-weight:650;color:var(--muted);text-transform:uppercase;flex:1}
+.plain{background:transparent;border:0;padding:5px 8px;color:var(--muted)}.coral{color:var(--accent)}
+#projects{overflow:auto;max-height:24vh;min-height:64px;flex-shrink:0}
+#projects button{width:100%;display:block;text-align:left;background:transparent;border-color:transparent;margin-bottom:3px}
+#projects button:hover{background:#252833}#projects .active{background:#382c29;border-color:#805443;color:#ffb793}
+b,small,.cut{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}small{font-size:12px;color:var(--muted);margin-top:4px}b{font-weight:600}
+hr{border:0;border-top:1px solid var(--line);width:100%;margin:1px 0}
+#reports{flex:1;min-height:140px;display:flex;flex-direction:column;gap:7px}#files{overflow-y:auto;flex:1;min-height:95px}
+label.file{display:flex;align-items:center;gap:7px;padding:8px 2px;cursor:pointer;font-size:13px;border-bottom:1px solid #2b2e37}label.file:hover{background:#242832}label span{min-width:0}input[type=checkbox]{accent-color:var(--accent);flex-shrink:0}
+.primary{background:var(--accent);color:#251b19;font-weight:650;border-color:transparent}.primary:hover{background:#ffbb99}
+#launch{margin-top:auto;flex-shrink:0;padding:12px}main{display:flex;flex-direction:column;flex:1;min-width:0}
+nav{height:51px;overflow-x:auto;background:#181b21;border-bottom:1px solid var(--line);padding:0 12px;flex-shrink:0}
+nav button{white-space:nowrap;background:transparent;border:none;color:var(--muted);display:flex;gap:14px;align-items:center}
+nav .active{background:#30333c;color:white}nav i{font-style:normal;color:#afb4bf;font-size:17px}nav i:hover{color:coral}
+#screen{flex:1;position:relative}section{position:absolute;inset:12px 6px 6px 15px}
+#welcome{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:35px}
+#symbol{font:600 36px Consolas;color:var(--accent);padding:10px}h1{font-size:28px;letter-spacing:-.7px;margin:6px;overflow-wrap:anywhere}p{color:var(--muted);line-height:1.55;margin:5px 0 16px}#path{font:13px Consolas;overflow-wrap:anywhere;color:#b5bac8;user-select:text}#tip{max-width:440px;margin:23px auto 0}
+footer{padding:9px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);justify-content:space-between}
+dialog{background:#1d2027;color:white;border:1px solid #414552;border-radius:14px;width:540px;padding:25px}dialog::backdrop{background:#0009}h2{margin-top:0}dialog input{width:100%;background:#13151a}dialog label{display:block;margin:15px 0 7px}dialog .row:last-child{margin-top:24px}
+#toast{position:fixed;bottom:40px;right:20px;max-width:55%;background:#582f2c;padding:15px;border-radius:8px}#err{color:#ffb099}
+[hidden]{display:none!important}::-webkit-scrollbar{width:7px;height:5px}::-webkit-scrollbar-thumb{background:#474b56;border-radius:5px}
+#finishbar{padding:7px 14px;border-bottom:1px solid var(--line);background:#191c22}
+#finishinfo{flex:1;min-width:0;font-size:13px;color:var(--muted)}
+#finishinfo.ok{color:#95d9b4}
+#finishbar button{white-space:nowrap}#finish{color:var(--accent);border-color:#79503d}
+#status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+</style><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="services.css"><link rel="stylesheet" href="vue.css">
+<aside>
+<header><img src="atelier.ico">Atelier AI <span class="spacer"></span><button class="plain" id="settings">Réglages</button></header>
+<button id="calls" class="fresh"></button>
+<div class="row"><span class="small">Projets récents</span><button class="plain coral" id="add">＋ Ajouter</button></div>
+<div id="projects"></div><div id="places" class="fresh"></div><div id="gpu" class="fresh"></div>
+<div class="row old"><button id="pin" title="Favori">☆</button><button class="stretch" id="dash">Tableau de bord</button><button id="watchAll" title="Tous les projets, blocages et vérifications">Suivi</button></div><div class="row old"><button id="decide" class="stretch">Décisions</button><button id="queue" class="stretch">File d’attente</button></div><div class="row old"><button id="missions" class="stretch">Missions</button><button id="know" class="stretch" title="Tes réglages retenus, et la recherche dans les rapports de tous les projets">Mémoire partagée</button><button id="talks" class="stretch" title="Questions entre projets">Échanges</button></div><button id="card" class="plain"></button><button id="cardWho" class="plain" hidden></button><button id="cardQueue" class="plain"></button><hr class="old">
+<div id="starter"><div class="row" id="starterRow"><span class="small">Démarrage</span><button id="edit" class="plain">Modifier le projet</button></div>
+<select id="agent" aria-label="Assistant"><option value="claude">Claude Code</option><option value="codex">Codex</option></select>
+<select id="mode" aria-label="Mode de démarrage"><option value="smart">Reprise courte</option><option value="history">Choisir une session native</option><option value="new">Nouvelle conversation</option><option value="continue">Dernière conversation</option><option value="reports">Reprise avec rapports</option></select>
+<div id="reports" hidden><div class="row"><b id="count"></b><button class="plain coral" id="refresh">Actualiser</button></div><div id="files"></div><small>Coche ceux à transmettre, ou clique sur Lire.</small></div>
+<button id="brief" class="plain coral">Aperçu de la reprise</button>
+<button class="primary" id="launch">Démarrer Claude　↗</button>
+<button id="cmd">Ouvrir l’invite de commandes</button></div>
+</aside>
+<main><div class="row bar"><button class="plain" id="fold" title="Projets">☰</button><button class="plain fresh" id="overview" aria-pressed="false" title="Toutes les conversations ouvertes sur une page">Vue d’ensemble</button><nav id="tabs"></nav>
+<button id="split" class="plain" title="Afficher deux onglets">Diviser</button>
+<button id="full" class="plain" title="Plein écran (F11)">⛶</button>
+<button id="tray" class="plain" title="Réduire dans la zone de notification">─</button></div>
+<div class="row" id="searchbar" hidden><input id="query" placeholder="Rechercher dans le terminal"><span id="matches"></span><button id="prev">↑</button><button id="next">↓</button><button id="dismiss">×</button></div>
+<div id="head" class="fresh"><div id="headText"><h1 id="headName"></h1><div id="headNext"></div></div><div id="headActs"></div><button id="notesOpen" aria-expanded="false" title="Tes notes privées, jamais transmises aux agents">Notes</button><button id="newSession">Nouvelle session…</button></div><div id="pages" class="fresh"></div>
+<div id="finishbar" class="row" hidden><span id="finishinfo" class="cut"></span><button class="plain" id="stopwatch" hidden>Arrêter le suivi</button><button id="activity" class="plain">Activité</button><button id="finish">Fin de session</button></div>
+<div id="stage"><div id="notes" class="fresh" hidden><div class="row"><b class="stretch">Notes privées</b><button id="notesClose" class="plain" title="Masquer les notes">×</button></div><textarea id="notesText" maxlength="12000" aria-label="Notes privées du projet" placeholder="Idées, réglages, choses à demander…"></textarea><small>Jamais transmises aux agents. Enregistrées pendant que tu écris.</small></div><div id="screen"><div id="welcome"><div id="symbol">›_</div><h1 id="title"></h1><div id="path"></div><p id="tip"></p><div id="homeCards"></div><div id="homeStart" class="fresh"></div><div id="homeRecent" class="fresh"></div></div></div><div id="strip" class="fresh" hidden></div>
+<div id="reader" class="float" role="region" aria-label="Lecture en cours" hidden><div class="row"><div class="stretch"><b id="readTitle" class="cut"></b><small id="readAbout"></small></div><button id="readClose" class="plain" title="Arrêter la lecture" aria-label="Arrêter la lecture">×</button></div><div id="readText"></div><div id="readOffer" class="row"></div><div class="row" id="readKeys"><button id="playBack" title="Phrase précédente" aria-label="Phrase précédente">‹</button><button id="playPause">Pause</button><button id="playNext" title="Phrase suivante" aria-label="Phrase suivante">›</button><button id="playRate" title="Changer la vitesse"></button><small id="readAt"></small></div></div>
+<div id="micBox" class="float" role="region" aria-label="Dictée" hidden><div class="row"><b class="stretch">Une dictée plus fidèle</b><button id="micClose" class="plain" title="Fermer" aria-label="Fermer">×</button></div><p>Elle comprend mieux le français et tes mots de métier, ajoute la ponctuation et écrit directement dans la console. Elle fonctionne sur ton PC : ta voix n’est envoyée nulle part.</p><div id="micAsk" class="row"></div></div>
+<dialog id="panel"><div class="row"><h2 id="panelTitle"></h2><button class="plain" id="panelClose">Fermer ×</button></div><div class="row" id="sections"></div><div id="body"></div></dialog></div>
+<footer><button id="voice" class="plain coral" title="Parler au lieu d’écrire : le texte va dans la console • Ctrl + Maj + D">Dictée</button><meter id="micLevel" min="0" max="100" hidden aria-label="Niveau du micro"></meter><button id="micCancel" class="plain" title="Abandonner cette dictée" aria-label="Abandonner cette dictée" hidden>×</button><button id="listen" class="plain coral" title="Écouter la dernière réponse de cet onglet, et suivre le texte">Écouter</button><button id="clips" class="plain">Images</button><span id="status" class="cut">Prêt</span><button id="news" class="plain coral cut" aria-live="polite" hidden></button><button class="plain coral" id="reveal" hidden>Voir dans l’Explorateur</button><span>Ctrl + clic　 Chemin ou lien　　Maj + Entrée　 Nouvelle ligne</span></footer></main>
+<dialog id="modal"><h2 id="heading"></h2>
+<label>Nom du projet</label><input id="name" placeholder="Nom du dossier par défaut">
+<label>Dossier de travail</label><div class="row"><input id="work" placeholder="D:\Projets\Mon projet"><button id="pick">Parcourir</button></div><p id="workhint"></p>
+<label>Dossier des rapports (facultatif)</label><div class="row"><input id="folder" placeholder="Détection automatique"><button id="pick2">Parcourir</button></div>
+<small>Fichiers .md, .markdown ou .txt directement dans ce dossier.</small><div id="err"></div>
+<div class="row"><button id="remove" class="plain">Retirer de la liste</button><span style="flex:1"></span><button id="cancel">Annuler</button><button id="save" class="primary">Enregistrer</button></div></dialog>
+<dialog id="starterBox"><div class="row"><h2 id="starterTitle" class="stretch"></h2><button class="plain" id="starterClose">Fermer ×</button></div></dialog>
+<div id="peek" hidden></div>
+<dialog id="newsBox" aria-labelledby="newsTitle"><h2 id="newsTitle"></h2><div id="newsList"></div><div class="row"><span class="spacer"></span><button id="newsOk" class="primary">Compris</button></div></dialog>
+<div id="menu" role="menu" hidden></div><div id="toast" role="alert" hidden></div>
+<script src="lib/package/lib/xterm.js"></script><script src="lib/package/lib/addon-fit.js"></script><script src="paths.js"></script><script src="memory.js"></script><script src="ui.js"></script><script src="studio.js"></script><script src="workspace.js"></script><script src="vue.js"></script><script src="services.js"></script><script src="decisions.js"></script><script src="attente.js"></script><script src="missions.js"></script><script src="echanges.js"></script><script src="fiches.js"></script><script src="voix.js"></script><script src="dictee.js"></script><script src="dessin.js"></script><script src="ensemble.js"></script><script src="notices.js"></script>
+</html>

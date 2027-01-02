@@ -20,14 +20,16 @@ tar.exe -xf deps/fit.tgz -C deps package/lib/addon-fit.js package/LICENSE
 if($LASTEXITCODE){throw 'addon-fit'}
 Copy-Item deps/package/lib/addon-fit.js bin/lib/package/lib/
 Copy-Item deps/package/LICENSE bin/LICENSE-fit.txt
-Copy-Item index.html,atelier.ico,paths.js,memory.js,ui.js,workspace.js,workspace.css,studio.js,studio.css,services.js,services.css,notices.js bin
+Get-ChildItem web -File | Copy-Item -Destination bin
 $csc="$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$sources=Get-Content sources.txt
+$sources='src\*.cs'
 $refs='/r:System.Web.Extensions.dll','/r:bin/Microsoft.Web.WebView2.Core.dll','/r:bin/Microsoft.Web.WebView2.WinForms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll'
-& $csc /nologo /codepage:65001 /target:winexe /main:App /platform:x64 /win32icon:atelier.ico /out:bin/AtelierAI.exe $refs $sources
+& $csc /nologo /codepage:65001 /target:winexe /main:App /platform:x64 /win32icon:web/atelier.ico /out:bin/AtelierAI.exe $refs $sources
 if($LASTEXITCODE){throw 'Compilation'}
-& $csc /nologo /codepage:65001 /target:exe /main:Tools /platform:x64 /win32icon:atelier.ico /out:bin/AtelierOutils.exe $refs $sources
+& $csc /nologo /codepage:65001 /target:exe /main:Tools /platform:x64 /win32icon:web/atelier.ico /out:bin/AtelierOutils.exe $refs $sources
 if($LASTEXITCODE){throw 'Compilation'}
-& $csc /nologo /out:bin/Probe.exe Probe.cs
+& $csc /nologo /codepage:65001 /target:winexe /platform:x64 /win32icon:web/atelier.ico /r:System.Web.Extensions.dll /out:bin/AtelierMoteur.exe src\Moteur.cs src\Session.cs src\Relocation.cs src\Pty.cs
+if($LASTEXITCODE){throw 'Compilation'}
+& $csc /nologo /out:bin/Probe.exe tests\Probe.cs
 if($LASTEXITCODE){throw 'Probe'}
 Write-Output 'bin\AtelierAI.exe'
