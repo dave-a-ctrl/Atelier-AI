@@ -1,6 +1,8 @@
 ﻿# Atelier AI
 
-> **In short (English).** Atelier AI is a Windows 11 desktop app that hosts Claude Code and Codex CLI side by side. Each project keeps a short memory, so a new conversation, with either client, starts without retyping the context. It also shows renders, pending decisions and GPU use, which helps with 3D work. The interface is in French. MIT license.
+> **In short (English).** Atelier AI is a Windows 11 desktop app that hosts Claude Code and Codex CLI side by side. Each project keeps a short memory, so a new conversation, with either client, starts without retyping the context. It also shows renders, pending decisions and GPU use, which helps with 3D work. The interface is in French. Created by [Valentin Gaulin](https://github.com/dave-a-ctrl). MIT license.
+
+Un projet de [**Valentin Gaulin**](https://github.com/dave-a-ctrl), Technical Artist.
 
 Un espace de travail Windows 11 x64 pour passer de **Claude Code** à **Codex CLI** sans ressaisir le contexte du projet. Interface en français, terminaux intégrés, une mémoire courte par projet et des outils adaptés à la 3D.
 
@@ -113,6 +115,10 @@ Depuis PowerShell, à la racine du dépôt :
 | `CHANGELOG.md` | [Historique des versions](CHANGELOG.md) |
 
 Les dossiers `bin`, `deps` et `paquet` sont créés par les scripts et ne sont pas suivis par Git.
+
+## Auteur
+
+Atelier AI est conçu et construit par [Valentin Gaulin](https://github.com/dave-a-ctrl), Technical Artist en visualisation automobile, pour ses propres projets 3D. Le développement se fait avec l’aide de Claude et de Codex.
 
 ## Licence
 
